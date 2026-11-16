@@ -1,17 +1,29 @@
 package com.example;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.Properties;
 
 public class Usager {
 
-    // Paramètres de connexion à la base PostgreSQL "Bibliotheque"
-    private static final String URL = "jdbc:postgresql://localhost:5432/Bibliotheque";
-    private static final String USER = "postgres";
-    private static final String PASSWORD = "36?>b=nO7qK0"; 
+    private static final Properties props = new Properties();
+
+    // Chargement automatique du fichier config.properties au démarrage de la classe
+    static {
+        try (InputStream input = Usager.class.getClassLoader().getResourceAsStream("config.properties")) {
+            if (input == null) {
+                throw new RuntimeException("Fichier config.properties introuvable dans src/main/resources !");
+            }
+            props.load(input);
+        } catch (IOException e) {
+            throw new RuntimeException("Erreur lors de la lecture de config.properties", e);
+        }
+    }
 
     private int id;
     private String Date_de_Cotisation;
@@ -20,15 +32,6 @@ public class Usager {
     private String Mail;
     private String Telephone;
 
-    /**
-     * Constructeur : initialise l'objet Usager et l'insère directement dans la base PostgreSQL.
-     *
-     * @param Date_de_cotisation
-     * @param Nom
-     * @param Prenom
-     * @param Mail
-     * @param Telephone
-     */
     public Usager(String Date_de_cotisation, String Nom, String Prenom, String Mail, String Telephone) {
         this.Date_de_Cotisation = Date_de_cotisation;
         this.Nom = Nom;
@@ -39,7 +42,7 @@ public class Usager {
         String sql = "INSERT INTO usager (date_de_cotisation, nom, prenom, mail, telephone) "
                    + "VALUES (?, ?, ?, ?, ?) RETURNING id";
 
-        try (Connection conn = DriverManager.getConnection(URL, USER, PASSWORD);
+        try (Connection conn = getConnection();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
 
             pstmt.setString(1, this.Date_de_Cotisation);
@@ -61,7 +64,6 @@ public class Usager {
         }
     }
 
-    // Constructeur privé utilisé en interne par Identifier() pour reconstruire l'objet sans réinsérer en base
     private Usager(int id, String Date_de_cotisation, String Nom, String Prenom, String Mail, String Telephone) {
         this.id = id;
         this.Date_de_Cotisation = Date_de_cotisation;
@@ -71,17 +73,11 @@ public class Usager {
         this.Telephone = Telephone;
     }
 
-    /**
-     * Recherche un usager par son nom dans la base PostgreSQL.
-     *
-     * @param Nom
-     * @return L'objet Usager trouvé, ou null si aucun résultat
-     */
     public Usager Identifier(String Nom) {
         String sql = "SELECT id, date_de_cotisation, nom, prenom, mail, telephone "
                    + "FROM usager WHERE nom = ?";
 
-        try (Connection conn = DriverManager.getConnection(URL, USER, PASSWORD);
+        try (Connection conn = getConnection();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
 
             pstmt.setString(1, Nom);
@@ -106,8 +102,17 @@ public class Usager {
         return null;
     }
 
+    // Méthode centralisée pour ouvrir la connexion avec les identifiants masqués
+    private static Connection getConnection() throws SQLException {
+        return DriverManager.getConnection(
+            props.getProperty("db.url"),
+            props.getProperty("db.user"),
+            props.getProperty("db.password")
+        );
+    }
+
     // Getters
-    public int getid() { return id; }
+    public int getId() { return id; }
     public String getDate_de_Cotisation() { return Date_de_Cotisation; }
     public String getNom() { return Nom; }
     public String getPrenom() { return Prenom; }

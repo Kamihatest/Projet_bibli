@@ -8,8 +8,8 @@ public class Main {
         Usager nouvelUsager = new Usager(
             "2026-11-16",
             "Martin",
-            "Sophie",
-            "sophie.martin@email.com",
+            "Sophie2",
+            "sophie2.martin@email.com",
             "0698765432"
         );
 
@@ -19,7 +19,7 @@ public class Main {
 
         if (usagerTrouve != null) {
             System.out.println("Ligne récupérée avec succès :");
-            System.out.println("ID                  : " + usagerTrouve.getid());
+            System.out.println("ID                  : " + usagerTrouve.getId());
             System.out.println("Date de cotisation  : " + usagerTrouve.getDate_de_Cotisation());
             System.out.println("Nom                 : " + usagerTrouve.getNom());
             System.out.println("Prénom              : " + usagerTrouve.getPrenom());

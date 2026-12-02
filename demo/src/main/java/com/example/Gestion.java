@@ -43,4 +43,41 @@ public class Gestion {
 		throw new UnsupportedOperationException();
 	}
 
+	/**
+	 * 
+	 * @param Date_de_Cotisation
+	 * @param Nom
+	 * @param Prenom
+	 * @param Mail
+	 * @param Telephone
+	 */
+	public void CreeUsager(String Date_de_Cotisation, String Nom, String Prenom, String Mail, String Telephone) {
+		// TODO - implement Gestion.Cr�eUsager
+		throw new UnsupportedOperationException();
+	}
+
+	/**
+	 * 
+	 * @param Date_de_Cotisation
+	 * @param Nom
+	 * @param Prenom
+	 * @param Mail
+	 * @param Telephone
+	 */
+	public void ModifierUsager(String Date_de_Cotisation, String Nom, String Prenom, String Mail, String Telephone) {
+		// TODO - implement Gestion.ModifierUsager
+		throw new UnsupportedOperationException();
+	}
+
+	/**
+	 * 
+	 * @param Nom
+	 * @param Prenom
+	 * @param Mail
+	 */
+	public void SupprimerUsager(String Nom, String Prenom, String Mail) {
+		// TODO - implement Gestion.SupprimerUsager
+		throw new UnsupportedOperationException();
+	}
+
 }

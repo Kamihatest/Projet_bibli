@@ -1,12 +1,17 @@
 package com.example;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.Locale;
 import java.util.UUID;
 
 import org.junit.jupiter.api.AfterEach;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
@@ -31,15 +36,43 @@ class UsagerTest {
 
         assertTrue(usagerCree.getId() > 0, "L'insertion doit fournir l'identifiant généré en base");
 
-        Usager retrouve = usagerCree.Identifier(nom, "Test");
+        assertEquals(nom.toLowerCase(Locale.ROOT), usagerCree.getNom());
+        Usager retrouve = usagerCree.Identifier(nom.toUpperCase(Locale.ROOT), "TEST");
         assertNotNull(retrouve, "L'usager créé doit pouvoir être relu depuis la base");
         assertEquals(usagerCree.getId(), retrouve.getId());
         assertEquals(mailCree, retrouve.getMail());
         assertNull(usagerCree.Identifier(nom, "Autre"));
 
-        Usager retrouveParMail = Usager.IdentifierParMail(mailCree);
+        Usager retrouveParMail = Usager.IdentifierParMail(mailCree.toUpperCase(Locale.ROOT));
         assertNotNull(retrouveParMail);
         assertEquals(usagerCree.getId(), retrouveParMail.getId());
+
+        String sql = "SELECT nom, prenom, mail FROM usager WHERE id = ?";
+        try (Connection connection = DatabaseConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, usagerCree.getId());
+            try (ResultSet result = statement.executeQuery()) {
+                assertTrue(result.next());
+                assertEquals(nom.toLowerCase(Locale.ROOT), result.getString("nom"));
+                assertEquals("test", result.getString("prenom"));
+                assertEquals(mailCree, result.getString("mail"));
+            }
+        }
+    }
+
+    @Test
+    void creationRefuseUnMailDejaUtiliseSansTenirCompteDeLaCasse() throws SQLException {
+        Usager existant = creerUsager();
+
+        assertThrows(IllegalStateException.class, () -> new Usager(
+            "2026-12-05",
+            "Autre",
+            "Usager",
+            mailCree.toUpperCase(Locale.ROOT),
+            "0612345678"
+        ));
+        assertNotNull(Usager.IdentifierParMail(mailCree));
+        assertEquals(existant.getId(), Usager.IdentifierParMail(mailCree).getId());
     }
 
     @Test
@@ -56,7 +89,7 @@ class UsagerTest {
         Usager relu = Usager.IdentifierParMail(nouveauMail);
         assertNotNull(relu);
         assertEquals("2026-12-01", relu.getDate_de_Cotisation());
-        assertEquals("Modifie", relu.getPrenom());
+        assertEquals("modifie", relu.getPrenom());
         assertEquals("0612345678", relu.getTelephone());
         assertEquals(usager.getId(), relu.getId());
         assertEquals(nouveauMail, usager.getMail());

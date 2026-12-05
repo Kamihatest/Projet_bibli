@@ -2,6 +2,7 @@ package com.example;
 
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 
 public class Main {
 
@@ -13,7 +14,7 @@ public class Main {
         Usager usager = Usager.IdentifierParMail(MAIL_EXEMPLE);
         if (usager == null) {
             usager = new Usager(
-                LocalDate.now().toString(),
+                LocalDate.now().format(DateTimeFormatter.ofPattern("dd-MM-yyyy")),
                 "Exemple",
                 "Docker",
                 MAIL_EXEMPLE,
@@ -51,7 +52,7 @@ public class Main {
         System.out.println("Nouvel état en base : " + exemplaireModifie.getEtat());
 
         System.out.println();
-        System.out.println("--- Supprimer Exemplaire ---");
+        /**System.out.println("--- Supprimer Exemplaire ---");
         exemplaireModifie.SupprimerExemplaire();
         Exemplaire exemplaireApresSuppression = Exemplaire.IdentifierExemplaire(exemplaire.getId());
         System.out.println(exemplaireApresSuppression == null ? "Exemplaire supprimé." : "Échec de la suppression.");
@@ -60,6 +61,6 @@ public class Main {
         System.out.println("--- Retirer Oeuvre ---");
         Oeuvre.SupprimerOeuvre(oeuvre);
         Oeuvre oeuvreApresSuppression = Oeuvre.Identifier(OEUVRE_NOM, OEUVRE_AUTEUR);
-        System.out.println(oeuvreApresSuppression == null ? "Oeuvre supprimée." : "Échec de la suppression.");
+        System.out.println(oeuvreApresSuppression == null ? "Oeuvre supprimée." : "Échec de la suppression.");*/
     }
 }

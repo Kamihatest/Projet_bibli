@@ -4,6 +4,13 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 
 public class Reservation {
 
@@ -14,8 +21,8 @@ public class Reservation {
 
 	private Reservation(int id, String usager, String oeuvre, String date_De_Reservation) {
 		this.id = id;
-		this.usagerEnregistre = usager;
-		this.oeuvreEnregistree = oeuvre;
+		this.usagerEnregistre = usager.toLowerCase(Locale.ROOT);
+		this.oeuvreEnregistree = oeuvre.toLowerCase(Locale.ROOT);
 		this.Date_de_reservation = date_De_Reservation;
 	}
 
@@ -34,24 +41,48 @@ public class Reservation {
 				|| oeuvre.getNom() == null || oeuvre.getNom().isBlank()) {
 			throw new IllegalArgumentException("L'usager et l'œuvre doivent avoir un nom.");
 		}
+		if (usager.getId() <= 0 || oeuvre.getId() <= 0) {
+			throw new IllegalArgumentException("L'usager et l'œuvre doivent exister en base.");
+		}
 
-		this.usagerEnregistre = usager.getNom() + " " + usager.getPrenom();
-		this.oeuvreEnregistree = oeuvre.getNom();
+		this.usagerEnregistre = (usager.getNom() + " " + usager.getPrenom()).toLowerCase(Locale.ROOT);
+		this.oeuvreEnregistree = oeuvre.getNom().toLowerCase(Locale.ROOT);
 		this.Date_de_reservation = date_de_reservation;
 
-		String sql = "INSERT INTO reservation (usager, oeuvre, date_de_reservation) "
-				   + "VALUES (?, ?, ?) RETURNING id";
+		String insertSql = "INSERT INTO reservation (usager, oeuvre, date_de_reservation) "
+						 + "VALUES (?, ?, ?) RETURNING id";
+		String updateSql = "UPDATE oeuvre SET nb_resa = nb_resa + 1 WHERE id = ? AND LOWER(nom) = ?";
 
-		try (Connection connection = Usager.getConnection();
-			 PreparedStatement statement = connection.prepareStatement(sql)) {
-			statement.setString(1, this.usagerEnregistre);
-			statement.setString(2, this.oeuvreEnregistree);
-			statement.setString(3, this.Date_de_reservation);
+		try (Connection connection = DatabaseConnection.getConnection()) {
+			connection.setAutoCommit(false);
+			try {
+				int reservationId;
+				try (PreparedStatement statement = connection.prepareStatement(insertSql)) {
+					statement.setString(1, this.usagerEnregistre);
+					statement.setString(2, this.oeuvreEnregistree);
+					statement.setString(3, this.Date_de_reservation);
 
-			try (ResultSet result = statement.executeQuery()) {
-				if (result.next()) {
-					this.id = result.getInt("id");
+					try (ResultSet result = statement.executeQuery()) {
+						if (!result.next()) {
+							throw new SQLException("L'insertion de la réservation n'a retourné aucun identifiant.");
+						}
+						reservationId = result.getInt("id");
+					}
 				}
+
+				try (PreparedStatement statement = connection.prepareStatement(updateSql)) {
+					statement.setInt(1, oeuvre.getId());
+					statement.setString(2, this.oeuvreEnregistree);
+					if (statement.executeUpdate() != 1) {
+						throw new SQLException("Impossible de mettre à jour le compteur de l'œuvre.");
+					}
+				}
+
+				connection.commit();
+				this.id = reservationId;
+			} catch (SQLException | RuntimeException e) {
+				rollback(connection, e);
+				throw e;
 			}
 		}
 	}
@@ -69,11 +100,11 @@ public class Reservation {
 
 		String nomUsager = usager.getNom() + " " + usager.getPrenom();
 		String sql = "SELECT id, usager, oeuvre, date_de_reservation FROM reservation "
-				   + "WHERE usager = ? AND date_de_reservation = ? ORDER BY id";
+				   + "WHERE LOWER(usager) = ? AND date_de_reservation = ? ORDER BY id";
 
-		try (Connection connection = Usager.getConnection();
+		try (Connection connection = DatabaseConnection.getConnection();
 			 PreparedStatement statement = connection.prepareStatement(sql)) {
-			statement.setString(1, nomUsager);
+			statement.setString(1, nomUsager.toLowerCase(Locale.ROOT));
 			statement.setString(2, dateReservation);
 
 			try (ResultSet result = statement.executeQuery()) {
@@ -94,6 +125,119 @@ public class Reservation {
 				}
 				return reservation;
 			}
+		}
+	}
+
+	public static List<Reservation> Rechercher(String nomUsager, String prenomUsager, String dateReservation)
+			throws SQLException {
+		if (nomUsager == null || nomUsager.isBlank()
+				|| prenomUsager == null || prenomUsager.isBlank()
+				|| dateReservation == null || dateReservation.isBlank()) {
+			throw new IllegalArgumentException("Le nom, le prénom et la date sont requis pour rechercher des réservations.");
+		}
+
+		DateTimeFormatter formatDate = DateTimeFormatter.ofPattern("dd-MM-uuuu")
+				.withResolverStyle(ResolverStyle.STRICT);
+		LocalDate date;
+		try {
+			date = LocalDate.parse(dateReservation, formatDate);
+		} catch (DateTimeParseException e) {
+			throw new IllegalArgumentException("La date doit respecter le format JJ-MM-AAAA.", e);
+		}
+
+		String nomComplet = (nomUsager + " " + prenomUsager).toLowerCase(Locale.ROOT);
+		String sql = "SELECT id, usager, oeuvre, date_de_reservation FROM reservation "
+				   + "WHERE LOWER(usager) = ? AND (date_de_reservation = ? OR date_de_reservation = ?) ORDER BY id";
+		List<Reservation> reservations = new ArrayList<>();
+
+		try (Connection connection = DatabaseConnection.getConnection();
+			 PreparedStatement statement = connection.prepareStatement(sql)) {
+			statement.setString(1, nomComplet);
+			statement.setString(2, date.format(formatDate));
+			statement.setString(3, date.toString());
+
+			try (ResultSet result = statement.executeQuery()) {
+				while (result.next()) {
+					reservations.add(new Reservation(
+						result.getInt("id"),
+						result.getString("usager"),
+						result.getString("oeuvre"),
+						result.getString("date_de_reservation")
+					));
+				}
+			}
+		}
+		return reservations;
+	}
+
+	public static boolean SupprimerReservation(int id) throws SQLException {
+		if (id <= 0) {
+			throw new IllegalArgumentException("Un identifiant de réservation valide est requis.");
+		}
+
+		try (Connection connection = DatabaseConnection.getConnection()) {
+			connection.setAutoCommit(false);
+			try {
+				String nomOeuvre;
+				try (PreparedStatement statement = connection.prepareStatement(
+						"SELECT oeuvre FROM reservation WHERE id = ? FOR UPDATE")) {
+					statement.setInt(1, id);
+					try (ResultSet result = statement.executeQuery()) {
+						if (!result.next()) {
+							connection.commit();
+							return false;
+						}
+						nomOeuvre = result.getString("oeuvre");
+					}
+				}
+
+				int oeuvreId;
+				try (PreparedStatement statement = connection.prepareStatement(
+						"SELECT id FROM oeuvre WHERE LOWER(nom) = ? ORDER BY id FOR UPDATE")) {
+					statement.setString(1, nomOeuvre.toLowerCase(Locale.ROOT));
+					try (ResultSet result = statement.executeQuery()) {
+						if (!result.next()) {
+							throw new SQLException("Aucune œuvre trouvée pour cette réservation.");
+						}
+						oeuvreId = result.getInt("id");
+						if (result.next()) {
+							throw new SQLException(
+								"Plusieurs œuvres portent ce titre; la réservation ne peut pas être supprimée sans ambiguïté."
+							);
+						}
+					}
+				}
+
+				try (PreparedStatement statement = connection.prepareStatement(
+						"UPDATE oeuvre SET nb_resa = nb_resa - 1 WHERE id = ? AND nb_resa > 0")) {
+					statement.setInt(1, oeuvreId);
+					if (statement.executeUpdate() != 1) {
+						throw new SQLException("Le compteur de réservations de l'œuvre est déjà à zéro.");
+					}
+				}
+
+				try (PreparedStatement statement = connection.prepareStatement(
+						"DELETE FROM reservation WHERE id = ?")) {
+					statement.setInt(1, id);
+					if (statement.executeUpdate() != 1) {
+						throw new SQLException("La réservation n'a pas pu être supprimée.");
+					}
+				}
+
+				connection.commit();
+				return true;
+			} catch (SQLException | RuntimeException e) {
+				rollback(connection, e);
+				throw e;
+			}
+		}
+	}
+
+	private static void rollback(Connection connection, Exception cause) {
+		try {
+			connection.rollback();
+		} catch (SQLException rollbackError) {
+			cause.addSuppressed(rollbackError);
 		}
 	}
 

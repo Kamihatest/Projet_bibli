@@ -3,6 +3,7 @@ package com.example;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.util.Locale;
 
 public class Magazine extends Oeuvre {
 
@@ -21,7 +22,7 @@ public class Magazine extends Oeuvre {
 		if (Numero == null || Numero.isBlank()) {
 			throw new IllegalArgumentException("Un numéro est requis pour créer un magazine.");
 		}
-		this.Numero = Numero;
+		this.Numero = Numero.toLowerCase(Locale.ROOT);
 		persisterOeuvre();
 
 		String sql = "INSERT INTO magazine (oeuvre_id, numero) VALUES (?, ?)";

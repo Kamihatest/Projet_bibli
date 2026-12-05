@@ -30,7 +30,16 @@ services:
       - --set
       - ON_ERROR_STOP=1
       - --file=/migrations/001-create-usager.sql
+      - --file=/migrations/002-create-oeuvre.sql
       - --file=/migrations/002-create-reservation.sql
+      - --file=/migrations/003-create-livre.sql
+      - --file=/migrations/004-create-magazine.sql
+      - --file=/migrations/005-create-exemplaire.sql
+      - --file=/migrations/006-create-emprunt.sql
+      - --file=/migrations/007-seed-examples.sql
+      - --file=/migrations/008-normalize-text-lowercase.sql
+      - --file=/migrations/009-unique-usager-email.sql
+      - --file=/migrations/010-exemplaire-etat.sql
     depends_on:
       db:
         condition: service_healthy

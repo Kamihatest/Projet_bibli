@@ -1,135 +1,103 @@
-# Projet_bibli
+# Bibliothèque
+
+Ce guide explique comment récupérer le projet depuis GitHub et lancer l'application sous Windows. L'interface s'exécute sur l'ordinateur ; la base PostgreSQL fonctionne dans Docker.
 
 ## Prérequis
 
-- Docker Desktop avec Docker Compose (`docker compose`)
-- Une connexion Internet au premier lancement pour télécharger les images et dépendances
+Installe et démarre :
 
-Le projet utilise PostgreSQL. Compose démarre une base de développement, crée les tables `usager` et `reservation`, et peut exécuter les tests d'intégration Java contre cette base.
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) avec Docker Compose ;
+- [Git pour Windows](https://git-scm.com/download/win) ;
+- un JDK 17 ;
+- Maven 3.9 ou plus récent.
 
-## Premier lancement
+Il n'est pas nécessaire d'installer PostgreSQL ni JavaFX séparément. Une connexion Internet est nécessaire au premier lancement pour télécharger les dépendances.
 
-Depuis le dossier `Projet_bibli` :
+## 1. Cloner le projet depuis GitHub
+
+Sur la page GitHub du projet :
+
+1. Ouvre PowerShell dans le dossier où tu veux installer le projet.
+2. Lance la commande suivante :
+
+```powershell
+git clone https://github.com/Kamihatest/Projet_bibli.git
+```
+
+Entre dans le dossier créé :
+
+```powershell
+Set-Location .\Projet_bibli
+```
+
+Tu dois maintenant être dans le dossier qui contient `compose.yaml` et `.env.example`.
+
+Vérifie que les outils sont disponibles :
+
+```powershell
+git --version
+docker compose version
+java -version
+mvn -version
+```
+
+## 2. Configurer la base de données
+
+Dans PowerShell, depuis le dossier du projet :
 
 ```powershell
 Copy-Item .env.example .env
+notepad .env
 ```
 
-Modifie `.env` et remplace `POSTGRES_PASSWORD` par un mot de passe local. Ne partage pas ce fichier et ne l'inclus pas dans une archive.
+Dans `.env`, remplace `change-me-before-use` par un mot de passe local de ton choix pour `POSTGRES_PASSWORD`, puis enregistre le fichier. Ne partage pas `.env`.
 
-Démarrer uniquement PostgreSQL :
+Le port PostgreSQL par défaut est `5432`. S'il est déjà utilisé sur ton ordinateur, change `POSTGRES_PORT=5432` en `POSTGRES_PORT=5433` dans `.env`.
+
+## 3. Démarrer la base
+
+Laisse Docker Desktop ouvert, puis exécute depuis le dossier du projet :
 
 ```powershell
 docker compose up -d db
+docker compose run --rm migrate
 ```
 
-Exécuter les tests JUnit dans un conteneur après le démarrage de PostgreSQL :
+La base est créée et les scripts ajoutent les données d'exemple. La seconde commande applique aussi les mises à jour du schéma nécessaires. Tu peux la relancer sans supprimer les données.
+
+## 4. Lancer l'application
+
+Depuis le dossier du projet, lance :
 
 ```powershell
-docker compose --profile test run --build --rm tests
+Set-Location .\demo
+mvn javafx:run
 ```
 
-Les tests vérifient les opérations d'usager et la création de réservations. Pour arrêter PostgreSQL sans perdre les données :
+Au premier lancement, Maven compile l'application et télécharge les dépendances. La fenêtre de la bibliothèque s'ouvre ensuite. Le mot de passe défini dans `.env` sert uniquement à connecter l'application à la base ; l'application ne demande pas de mot de passe de connexion à l'utilisateur.
+
+## Arrêter et relancer
+
+Ferme la fenêtre de l'application. Pour arrêter PostgreSQL, ouvre PowerShell dans le dossier du projet et exécute :
 
 ```powershell
 docker compose down
 ```
 
-Les données restent dans le volume Docker `postgres_data`. Pour supprimer ce volume et toutes les données qu'il contient :
+Cette commande conserve les données. Pour relancer plus tard, démarre Docker Desktop et exécute à nouveau les commandes des étapes 3 et 4.
+
+**Attention :** cette commande efface définitivement la base et toutes ses données :
 
 ```powershell
 docker compose down -v
 ```
 
-Les scripts `demo/src/main/resources/db/init/*.sql` sont appliqués par le service `migrate` avant le démarrage de l'application ou des tests. Ils utilisent `CREATE TABLE IF NOT EXISTS`, donc ils ajoutent les tables manquantes sans réinitialiser les données d'un volume existant.
+Ne l'utilise que si tu veux vraiment repartir de zéro.
 
-## Réservations
+## En cas de problème
 
-Créer une réservation en Java avec `new Reservation(usager, oeuvre, date)` l'enregistre dans la table `reservation`. La colonne `usager` contient le nom suivi du prénom, `oeuvre` contient le nom de l'œuvre, et `date_de_reservation` garde la date fournie sous forme de texte.
-
-La méthode `Identifier(usager, date)` relit la réservation correspondante et renvoie un objet `Reservation`, ou `null` si aucune ligne ne correspond. Comme elle ne prend pas l'œuvre en critère, elle lève une `SQLException` si plusieurs réservations existent pour le même usager et la même date plutôt que d'en choisir une arbitrairement.
-
-Pour consulter les réservations dans PostgreSQL :
-
-```sql
-SELECT usager, oeuvre, date_de_reservation
-FROM reservation;
-```
-
-## Lancer le Main pour lire ou créer l'usager d'exemple
-
-Depuis `Projet_bibli`, lance le profil `app` :
-
-```powershell
-docker compose --profile app run --build --rm app
-```
-
-Le programme recherche dans PostgreSQL l'usager dont l'adresse e-mail est `Lucas@bibliotheque.test`. S'il n'existe pas, il crée l'usager d'exemple ; s'il existe déjà, il ne crée pas de doublon. Dans les deux cas, il affiche son ID, son nom, son prénom et son e-mail. Pour utiliser une autre adresse, modifie `MAIL_EXEMPLE` dans `demo/src/main/java/com/example/Main.java`.
-
-## Créer et vérifier un usager
-
-Démarrer PostgreSQL si ce n'est pas déjà fait :
-
-```powershell
-docker compose up -d db
-```
-
-Ouvrir une session PostgreSQL dans le conteneur :
-
-```powershell
-docker compose exec db sh -lc 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
-```
-
-À l'invite `Bibliotheque=#`, créer un usager. Remplace les valeurs d'exemple par les informations souhaitées :
-
-```sql
-INSERT INTO usager (date_de_cotisation, nom, prenom, mail, telephone)
-VALUES ('2026-12-05', 'Martin', 'Sophie', 'sophie@example.test', '0612345678')
-RETURNING id;
-```
-
-La commande retourne l'identifiant créé. Pour confirmer l'enregistrement, recherche l'usager par son adresse e-mail :
-
-```sql
-SELECT id, date_de_cotisation, nom, prenom, mail, telephone
-FROM usager
-WHERE mail = 'sophie@example.test';
-```
-
-Remplace l'adresse par celle saisie dans l'insertion. Si la requête renvoie une ligne, l'usager est enregistré. Quitte `psql` avec `\q`. L'enregistrement reste dans le volume `postgres_data` après `docker compose down`.
-
-## Emporter la base sur un autre ordinateur
-
-Sur l'ordinateur source, avec `.env` configuré et la base démarrée, créer une sauvegarde :
-
-```powershell
-docker compose --profile backup run --rm backup
-```
-
-Le fichier `backup/Bibliotheque.dump` contient le schéma et les données de la base. Il peut contenir des données personnelles : protège-le et ne le publie pas.
-
-Dans l'archive à transférer, inclure le projet, `.env.example` et `backup/Bibliotheque.dump`. Ne pas inclure `.env`. Sur l'autre ordinateur :
-
-1. Installer Docker Desktop.
-2. Créer un nouveau `.env` à partir de `.env.example` et choisir un nouveau mot de passe.
-3. Depuis le dossier du projet, restaurer la sauvegarde :
-
-```powershell
-Copy-Item .env.example .env
-# Modifier ensuite .env et remplacer POSTGRES_PASSWORD
-docker compose --profile restore run --rm restore
-```
-
-La restauration remplace les objets correspondants dans la base du projet. Elle ne doit pas être lancée sur une base contenant des données à conserver.
-
-La sauvegarde doit être restaurée avec une version de PostgreSQL compatible avec celle qui l'a créée. Compose utilise PostgreSQL 16 (`postgres:16-alpine`) ; si la base source utilise une autre version majeure, adapte cette image avant l'export et la restauration.
-
-## Configuration hors Docker
-
-Les opérations Java utilisent uniquement les variables d'environnement `DB_URL`, `DB_USER` et `DB_PASSWORD` : elles ne se connectent plus à une base locale via `config.properties`. Compose configure ces variables pour les tests, avec `DB_URL=jdbc:postgresql://db:5432/...` afin que le conteneur Java joigne le conteneur PostgreSQL par le réseau Docker.
-
-Le fichier `.env` est lu par Docker Compose, pas automatiquement par un processus Java lancé directement depuis Windows. Pour exécuter les opérations Java avec la base Docker, utilise les commandes Compose de ce README. `Main` crée l'usager d'exemple ; il ne démarre pas encore une interface interactive.
-
-## État du projet
-
-Cette configuration Docker fournit PostgreSQL et l'exécution des tests d'intégration. `Main` crée l'usager d'exemple uniquement s'il n'existe pas encore, puis affiche ses informations ; il ne démarre pas encore une interface de bibliothèque. Plusieurs méthodes de `IHM`, `Gestion`, `Emprunt`, `Exemplaire`, `Oeuvre` et `Reservation` sont encore des squelettes.
+- **Docker ne répond pas** : vérifie que Docker Desktop est démarré.
+- **`docker compose` ne trouve pas le fichier** : vérifie que PowerShell est dans le dossier contenant `compose.yaml`.
+- **Le port `5432` est déjà utilisé** : configure `POSTGRES_PORT=5433` dans `.env`, puis redémarre la base.
+- **`mvn` n'est pas reconnu** : installe Maven et rouvre PowerShell. Vérifie aussi que `java -version` indique Java 17.
+- **Erreur de mot de passe PostgreSQL après avoir modifié `.env`** : PostgreSQL conserve dans son volume le mot de passe choisi lors de son premier démarrage. Modifier `.env` seul ne change pas le mot de passe d'une base déjà créée.

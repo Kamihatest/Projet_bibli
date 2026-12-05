@@ -5,6 +5,9 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 
 public class Exemplaire {
 
@@ -20,7 +23,7 @@ public class Exemplaire {
 			throw new IllegalArgumentException("Une œuvre identifiée est requise pour créer un exemplaire.");
 		}
 
-		this.Etat = "En Rayon";
+		this.Etat = "en rayon";
 
 		String sql = "INSERT INTO exemplaire (oeuvre_id, etat) VALUES (?, ?)";
 
@@ -41,7 +44,7 @@ public class Exemplaire {
 
 	private Exemplaire(int id, String etat) {
 		this.Id = id;
-		this.Etat = etat;
+		this.Etat = etat.toLowerCase(Locale.ROOT);
 	}
 
 	/**
@@ -73,6 +76,27 @@ public class Exemplaire {
 		return null;
 	}
 
+	public static List<Exemplaire> Rechercher(Oeuvre oeuvre) throws SQLException {
+		if (oeuvre == null || oeuvre.getId() <= 0) {
+			throw new IllegalArgumentException("Une œuvre enregistrée est requise pour rechercher ses exemplaires.");
+		}
+
+		String sql = "SELECT id, etat FROM exemplaire WHERE oeuvre_id = ? ORDER BY id";
+		List<Exemplaire> exemplaires = new ArrayList<>();
+
+		try (Connection conn = DatabaseConnection.getConnection();
+			 PreparedStatement pstmt = conn.prepareStatement(sql)) {
+			pstmt.setInt(1, oeuvre.getId());
+
+			try (ResultSet rs = pstmt.executeQuery()) {
+				while (rs.next()) {
+					exemplaires.add(new Exemplaire(rs.getInt("id"), rs.getString("etat")));
+				}
+			}
+		}
+		return exemplaires;
+	}
+
 	/**
 	 *
 	 * @param etat
@@ -85,11 +109,15 @@ public class Exemplaire {
 			throw new IllegalArgumentException("Un état est requis pour modifier un exemplaire.");
 		}
 
+		String etatMinuscule = etat.trim().toLowerCase(Locale.ROOT);
+		if (!"en rayon".equals(etatMinuscule) && !"emprunté".equals(etatMinuscule)) {
+			throw new IllegalArgumentException("L’état doit être « en rayon » ou « emprunté ».");
+		}
 		String sql = "UPDATE exemplaire SET etat = ? WHERE id = ?";
 
 		try (Connection conn = DatabaseConnection.getConnection();
 			 PreparedStatement pstmt = conn.prepareStatement(sql)) {
-			pstmt.setString(1, etat);
+			pstmt.setString(1, etatMinuscule);
 			pstmt.setInt(2, Id);
 
 			if (pstmt.executeUpdate() == 0) {
@@ -97,7 +125,7 @@ public class Exemplaire {
 			}
 		}
 
-		this.Etat = etat;
+		this.Etat = etatMinuscule;
 	}
 
 	public void SupprimerExemplaire() throws SQLException {

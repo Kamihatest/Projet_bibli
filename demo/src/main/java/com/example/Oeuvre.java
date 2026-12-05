@@ -4,6 +4,9 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 
 public class Oeuvre {
 
@@ -19,15 +22,15 @@ public class Oeuvre {
 	 * @param nbResa
 	 */
 	public Oeuvre(String Nom, String Auteur, int nbResa) {
-		this.Nom = Nom;
-		this.Auteur = Auteur;
+		this.Nom = Nom == null ? null : Nom.toLowerCase(Locale.ROOT);
+		this.Auteur = Auteur == null ? null : Auteur.toLowerCase(Locale.ROOT);
 		this.nbResa = nbResa;
 	}
 
 	Oeuvre(int id, String Nom, String Auteur, int nbResa) {
 		this.id = id;
-		this.Nom = Nom;
-		this.Auteur = Auteur;
+		this.Nom = Nom == null ? null : Nom.toLowerCase(Locale.ROOT);
+		this.Auteur = Auteur == null ? null : Auteur.toLowerCase(Locale.ROOT);
 		this.nbResa = nbResa;
 	}
 
@@ -41,12 +44,13 @@ public class Oeuvre {
 			throw new IllegalArgumentException("Le nom et l'auteur sont requis pour rechercher une œuvre.");
 		}
 
-		String sql = "SELECT id, nom, auteur, nb_resa FROM oeuvre WHERE nom = ? AND auteur = ?";
+		String sql = "SELECT id, nom, auteur, nb_resa FROM oeuvre "
+				   + "WHERE LOWER(nom) = ? AND LOWER(auteur) = ?";
 
 		try (Connection conn = DatabaseConnection.getConnection();
 			 PreparedStatement pstmt = conn.prepareStatement(sql)) {
-			pstmt.setString(1, Nom);
-			pstmt.setString(2, Auteur);
+			pstmt.setString(1, Nom.toLowerCase(Locale.ROOT));
+			pstmt.setString(2, Auteur.toLowerCase(Locale.ROOT));
 
 			try (ResultSet rs = pstmt.executeQuery()) {
 				if (rs.next()) {
@@ -60,6 +64,34 @@ public class Oeuvre {
 			}
 		}
 		return null;
+	}
+
+	public static List<Oeuvre> Rechercher(String nom, String auteur) throws SQLException {
+		if (nom == null || nom.isBlank() || auteur == null || auteur.isBlank()) {
+			throw new IllegalArgumentException("Le nom et l'auteur sont requis pour rechercher des œuvres.");
+		}
+
+		String sql = "SELECT id, nom, auteur, nb_resa FROM oeuvre "
+				   + "WHERE LOWER(nom) = ? AND LOWER(auteur) = ? ORDER BY id";
+		List<Oeuvre> oeuvres = new ArrayList<>();
+
+		try (Connection conn = DatabaseConnection.getConnection();
+			 PreparedStatement pstmt = conn.prepareStatement(sql)) {
+			pstmt.setString(1, nom.toLowerCase(Locale.ROOT));
+			pstmt.setString(2, auteur.toLowerCase(Locale.ROOT));
+
+			try (ResultSet rs = pstmt.executeQuery()) {
+				while (rs.next()) {
+					oeuvres.add(new Oeuvre(
+						rs.getInt("id"),
+						rs.getString("nom"),
+						rs.getString("auteur"),
+						rs.getInt("nb_resa")
+					));
+				}
+			}
+		}
+		return oeuvres;
 	}
 
 	/**
@@ -83,10 +115,11 @@ public class Oeuvre {
 			throw new IllegalStateException("Une œuvre existe déjà pour " + Nom + " / " + Auteur + ".");
 		}
 
-		if ("Magazine".equals(Type)) {
+		String typeMinuscule = Type == null ? null : Type.toLowerCase(Locale.ROOT);
+		if ("magazine".equals(typeMinuscule)) {
 			return new Magazine(Nom, Auteur, 0, Numero);
 		}
-		if ("Livre".equals(Type)) {
+		if ("livre".equals(typeMinuscule)) {
 			return new Livre(Nom, Auteur, 0);
 		}
 		throw new IllegalArgumentException("Type d'œuvre inconnu : " + Type);

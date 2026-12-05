@@ -94,6 +94,25 @@ public class Oeuvre {
 		return oeuvres;
 	}
 
+	public static List<Oeuvre> ListerToutes() throws SQLException {
+		String sql = "SELECT id, nom, auteur, nb_resa FROM oeuvre ORDER BY id";
+		List<Oeuvre> oeuvres = new ArrayList<>();
+
+		try (Connection conn = DatabaseConnection.getConnection();
+			 PreparedStatement pstmt = conn.prepareStatement(sql);
+			 ResultSet rs = pstmt.executeQuery()) {
+			while (rs.next()) {
+				oeuvres.add(new Oeuvre(
+					rs.getInt("id"),
+					rs.getString("nom"),
+					rs.getString("auteur"),
+					rs.getInt("nb_resa")
+				));
+			}
+		}
+		return oeuvres;
+	}
+
 	/**
 	 *
 	 * @param Nom

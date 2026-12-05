@@ -1,6 +1,8 @@
 package com.example;
 
 import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 public class Gestion {
@@ -36,6 +38,10 @@ public class Gestion {
 		return Usager.Rechercher(nom, prenom);
 	}
 
+	public List<Usager> ListerUsagers() throws SQLException {
+		return Usager.ListerTous();
+	}
+
 	public void CreeExemplaire(String nomOeuvre, String auteur) throws SQLException {
 		new Exemplaire(requireOeuvre(nomOeuvre, auteur));
 	}
@@ -61,6 +67,10 @@ public class Gestion {
 		return oeuvre == null ? List.of() : Exemplaire.Rechercher(oeuvre);
 	}
 
+	public List<Exemplaire> ListerExemplaires() throws SQLException {
+		return Exemplaire.ListerTous();
+	}
+
 	public void CreeOeuvre(String nom, String auteur, String type, String numero) throws SQLException {
 		Oeuvre.AjouterOeuvre(nom, auteur, type, numero);
 	}
@@ -73,42 +83,69 @@ public class Gestion {
 		return Oeuvre.Rechercher(nom, auteur);
 	}
 
-	public void Reserver(String mailUsager, String nomOeuvre, String auteur, String dateReservation)
-			throws SQLException {
+	public List<Oeuvre> ListerOeuvres() throws SQLException {
+		return Oeuvre.ListerToutes();
+	}
+
+	public void Reserver(String mailUsager, String nomOeuvre, String auteur) throws SQLException {
 		Usager usager = Usager.IdentifierParMail(mailUsager);
 		if (usager == null) {
 			throw new IllegalArgumentException("Aucun usager trouvé avec le mail fourni.");
 		}
-		new Reservation(usager, requireOeuvre(nomOeuvre, auteur), dateReservation);
+		Oeuvre oeuvre = requireOeuvre(nomOeuvre, auteur);
+
+		String dateReservation = LocalDate.now().format(DateTimeFormatter.ofPattern("dd-MM-yyyy"));
+		new Reservation(usager, oeuvre, dateReservation);
 	}
 
 	public boolean AnnulerReservation(int reservationId) throws SQLException {
 		return Reservation.SupprimerReservation(reservationId);
 	}
 
-	public List<Reservation> RechercherReservations(String nomUsager, String prenomUsager,
-			String dateReservation) throws SQLException {
-		return Reservation.Rechercher(nomUsager, prenomUsager, dateReservation);
+	public List<Reservation> RechercherReservations(String mailUsager, String nomOeuvre) throws SQLException {
+		return Reservation.Rechercher(mailUsager, nomOeuvre);
 	}
 
-	public void Emprunter(String dateEmprunt, String mailUsager, String nomOeuvre, String auteur,
-			int exemplaireId) throws SQLException {
+	public List<Reservation> ListerReservations() throws SQLException {
+		return Reservation.ListerToutes();
+	}
+
+	public void Emprunter(String mailUsager, String nomOeuvre, String auteur) throws SQLException {
 		Usager usager = Usager.IdentifierParMail(mailUsager);
 		if (usager == null) {
 			throw new IllegalArgumentException("Aucun usager trouvé avec le mail fourni.");
 		}
-		Exemplaire exemplaire = Exemplaire.IdentifierExemplaire(exemplaireId);
-		if (exemplaire == null) {
-			throw new IllegalArgumentException("Aucun exemplaire trouvé avec l'identifiant fourni.");
+		Oeuvre oeuvre = requireOeuvre(nomOeuvre, auteur);
+
+		for (Reservation reservation : Reservation.Rechercher(mailUsager, nomOeuvre)) {
+			Reservation.SupprimerReservation(reservation.getId());
 		}
-		new Emprunt(dateEmprunt, usager, requireOeuvre(nomOeuvre, auteur), exemplaire);
+
+		Exemplaire exemplaire = Exemplaire.Identifier(oeuvre);
+		if (exemplaire == null) {
+			throw new IllegalStateException("Aucun exemplaire disponible pour cette œuvre.");
+		}
+
+		String dateEmprunt = LocalDate.now().format(DateTimeFormatter.ofPattern("dd-MM-yyyy"));
+		new Emprunt(dateEmprunt, usager, oeuvre, exemplaire);
 	}
 
-	public void SupprimerEmprunt(int empruntId) {
-		if (empruntId <= 0) {
-			throw new IllegalArgumentException("L'identifiant d'emprunt doit être positif.");
+	public List<Emprunt> ListerEmprunts() throws SQLException {
+		return Emprunt.ListerTous();
+	}
+
+	public void RendreEmprunt(int idEmprunt, String nomOeuvre, String auteurOeuvre, String mailUsager)
+			throws SQLException {
+		requireOeuvre(nomOeuvre, auteurOeuvre);
+		if (Usager.IdentifierParMail(mailUsager) == null) {
+			throw new IllegalArgumentException("Aucun usager trouvé avec le mail fourni.");
 		}
-		throw new UnsupportedOperationException("La suppression d'un emprunt n'est pas encore implémentée.");
+
+		Emprunt emprunt = Emprunt.Identifier(idEmprunt);
+		if (emprunt == null) {
+			throw new IllegalArgumentException("Aucun emprunt trouvé avec l'identifiant fourni.");
+		}
+		emprunt.DeclarerRendu();
 	}
 
 	private static Oeuvre requireOeuvre(String nom, String auteur) throws SQLException {

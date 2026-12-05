@@ -40,6 +40,7 @@ services:
       - --file=/migrations/008-normalize-text-lowercase.sql
       - --file=/migrations/009-unique-usager-email.sql
       - --file=/migrations/010-exemplaire-etat.sql
+      - --file=/migrations/011-emprunt-date-rendu.sql
     depends_on:
       db:
         condition: service_healthy

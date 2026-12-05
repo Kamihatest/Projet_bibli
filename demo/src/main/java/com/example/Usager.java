@@ -123,6 +123,27 @@ public class Usager {
         return usagers;
     }
 
+    public static List<Usager> ListerTous() throws SQLException {
+        String sql = "SELECT id, date_de_cotisation, nom, prenom, mail, telephone FROM usager ORDER BY id";
+        List<Usager> usagers = new ArrayList<>();
+
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql);
+             ResultSet rs = pstmt.executeQuery()) {
+            while (rs.next()) {
+                usagers.add(new Usager(
+                    rs.getInt("id"),
+                    rs.getString("date_de_cotisation"),
+                    rs.getString("nom"),
+                    rs.getString("prenom"),
+                    rs.getString("mail"),
+                    rs.getString("telephone")
+                ));
+            }
+        }
+        return usagers;
+    }
+
     public static Usager IdentifierParMail(String Mail) throws SQLException {
         if (Mail == null || Mail.isBlank()) {
             throw new IllegalArgumentException("Un mail est requis pour rechercher un usager.");

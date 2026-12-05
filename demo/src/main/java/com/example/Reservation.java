@@ -4,10 +4,6 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
-import java.time.format.ResolverStyle;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -28,8 +24,8 @@ public class Reservation {
 
 	/**
 	 * 
-	 * @param Usager
-	 * @param Oeuvre
+	 * @param usager
+	 * @param oeuvre
 	 * @param date_de_reservation
 	 */
 	public Reservation(Usager usager, Oeuvre oeuvre, String date_de_reservation) throws SQLException {
@@ -88,8 +84,9 @@ public class Reservation {
 	}
 
 	/**
-	 * 
-	 * @param DateReservation
+	 *
+	 * @param usager
+	 * @param dateReservation
 	 */
 	public Reservation Identifier(Usager usager, String dateReservation) throws SQLException {
 		if (usager == null || usager.getNom() == null || usager.getNom().isBlank()
@@ -128,33 +125,27 @@ public class Reservation {
 		}
 	}
 
-	public static List<Reservation> Rechercher(String nomUsager, String prenomUsager, String dateReservation)
-			throws SQLException {
-		if (nomUsager == null || nomUsager.isBlank()
-				|| prenomUsager == null || prenomUsager.isBlank()
-				|| dateReservation == null || dateReservation.isBlank()) {
-			throw new IllegalArgumentException("Le nom, le prénom et la date sont requis pour rechercher des réservations.");
+	public static List<Reservation> Rechercher(String mailUsager, String nomOeuvre) throws SQLException {
+		if (mailUsager == null || mailUsager.isBlank() || nomOeuvre == null || nomOeuvre.isBlank()) {
+			throw new IllegalArgumentException(
+				"Le mail de l'usager et le titre de l'œuvre sont requis pour rechercher des réservations."
+			);
 		}
 
-		DateTimeFormatter formatDate = DateTimeFormatter.ofPattern("dd-MM-uuuu")
-				.withResolverStyle(ResolverStyle.STRICT);
-		LocalDate date;
-		try {
-			date = LocalDate.parse(dateReservation, formatDate);
-		} catch (DateTimeParseException e) {
-			throw new IllegalArgumentException("La date doit respecter le format JJ-MM-AAAA.", e);
+		Usager usager = Usager.IdentifierParMail(mailUsager);
+		if (usager == null) {
+			return new ArrayList<>();
 		}
 
-		String nomComplet = (nomUsager + " " + prenomUsager).toLowerCase(Locale.ROOT);
+		String nomComplet = (usager.getNom() + " " + usager.getPrenom()).toLowerCase(Locale.ROOT);
 		String sql = "SELECT id, usager, oeuvre, date_de_reservation FROM reservation "
-				   + "WHERE LOWER(usager) = ? AND (date_de_reservation = ? OR date_de_reservation = ?) ORDER BY id";
+				   + "WHERE LOWER(usager) = ? AND LOWER(oeuvre) = ? ORDER BY id";
 		List<Reservation> reservations = new ArrayList<>();
 
 		try (Connection connection = DatabaseConnection.getConnection();
 			 PreparedStatement statement = connection.prepareStatement(sql)) {
 			statement.setString(1, nomComplet);
-			statement.setString(2, date.format(formatDate));
-			statement.setString(3, date.toString());
+			statement.setString(2, nomOeuvre.toLowerCase(Locale.ROOT));
 
 			try (ResultSet result = statement.executeQuery()) {
 				while (result.next()) {
@@ -165,6 +156,25 @@ public class Reservation {
 						result.getString("date_de_reservation")
 					));
 				}
+			}
+		}
+		return reservations;
+	}
+
+	public static List<Reservation> ListerToutes() throws SQLException {
+		String sql = "SELECT id, usager, oeuvre, date_de_reservation FROM reservation ORDER BY id";
+		List<Reservation> reservations = new ArrayList<>();
+
+		try (Connection connection = DatabaseConnection.getConnection();
+			 PreparedStatement statement = connection.prepareStatement(sql);
+			 ResultSet result = statement.executeQuery()) {
+			while (result.next()) {
+				reservations.add(new Reservation(
+					result.getInt("id"),
+					result.getString("usager"),
+					result.getString("oeuvre"),
+					result.getString("date_de_reservation")
+				));
 			}
 		}
 		return reservations;

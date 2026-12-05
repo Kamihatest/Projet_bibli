@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
+import java.util.List;
 import java.util.Locale;
 import java.util.function.Function;
 
@@ -131,6 +132,7 @@ public class IHM extends Application {
 			colonne("E-mail", Usager::getMail),
 			colonne("Téléphone", Usager::getTelephone)
 		);
+		chargerTout(usagers, gestion::ListerUsagers);
 		page.getChildren().add(formulaire("Rechercher un usager",
 			rangee(champEtiquete("Nom", nomRecherche), champEtiquete("Prénom", prenomRecherche)),
 			"Rechercher", "Recherche terminée.",
@@ -192,6 +194,7 @@ public class IHM extends Application {
 			colonne("Auteur", Oeuvre::getAuteur),
 			colonne("Réservations", oeuvre -> Integer.toString(oeuvre.getNbResa()))
 		);
+		chargerTout(oeuvres, gestion::ListerOeuvres);
 		page.getChildren().add(formulaire("Rechercher une œuvre",
 			rangee(champEtiquete("Titre", nomRecherche), champEtiquete("Auteur", auteurRecherche)),
 			"Rechercher", "Recherche terminée.",
@@ -229,8 +232,10 @@ public class IHM extends Application {
 		TableView<Exemplaire> exemplaires = tableau();
 		exemplaires.getColumns().addAll(
 			colonne("ID", exemplaire -> Integer.toString(exemplaire.getId())),
+			colonne("Titre", exemplaire -> exemplaire.getNomOeuvre() == null ? "" : exemplaire.getNomOeuvre()),
 			colonne("État", Exemplaire::getEtat)
 		);
+		chargerTout(exemplaires, gestion::ListerExemplaires);
 		page.getChildren().add(formulaire("Rechercher les exemplaires d’une œuvre",
 			rangee(champEtiquete("Titre", nomRecherche), champEtiquete("Auteur", auteurRecherche)),
 			"Rechercher", "Recherche terminée.",
@@ -269,9 +274,8 @@ public class IHM extends Application {
 	private VBox creerPageReservation() {
 		VBox page = creerPage("Réservations", "Créer une réservation ou l’annuler depuis son identifiant.");
 
-		TextField nomUsagerRecherche = champ("Nom de l’usager");
-		TextField prenomUsagerRecherche = champ("Prénom de l’usager");
-		TextField dateRecherche = champDate();
+		TextField mailUsagerRecherche = champ("E-mail de l’usager");
+		TextField nomOeuvreRecherche = champ("Titre de l’œuvre");
 		TableView<Reservation> reservations = tableau();
 		reservations.getColumns().addAll(
 			colonne("ID", reservation -> Integer.toString(reservation.getId())),
@@ -279,13 +283,13 @@ public class IHM extends Application {
 			colonne("Œuvre", Reservation::getOeuvre),
 			colonne("Date", reservation -> dateAffichage(reservation.getDate_de_reservation()))
 		);
+		chargerTout(reservations, gestion::ListerReservations);
 		page.getChildren().add(formulaire("Rechercher les réservations d’un usager",
-			rangee(champEtiquete("Nom", nomUsagerRecherche),
-				champEtiquete("Prénom", prenomUsagerRecherche),
-				champEtiquete("Date", dateRecherche)),
+			rangee(champEtiquete("E-mail de l’usager", mailUsagerRecherche),
+				champEtiquete("Titre", nomOeuvreRecherche)),
 			"Rechercher", "Recherche terminée.",
 			() -> reservations.getItems().setAll(gestion.RechercherReservations(
-				valeur(nomUsagerRecherche), valeur(prenomUsagerRecherche), dateSaisie(dateRecherche)))));
+				valeur(mailUsagerRecherche), valeur(nomOeuvreRecherche)))));
 		page.getChildren().add(panneauTableau("Résultats", reservations, "Annuler la sélection",
 			"Réservation annulée.", () -> {
 				Reservation selection = reservations.getSelectionModel().getSelectedItem();
@@ -296,49 +300,53 @@ public class IHM extends Application {
 					throw new IllegalStateException("La réservation sélectionnée n'existe plus.");
 				}
 				reservations.getItems().remove(selection);
-			}, nomUsagerRecherche, prenomUsagerRecherche, dateRecherche));
+			}, mailUsagerRecherche, nomOeuvreRecherche));
 
 		TextField mail = champ("E-mail de l’usager");
 		TextField nomOeuvre = champ("Titre de l’œuvre");
 		TextField auteur = champ("Auteur");
-		TextField date = champDate();
-		date.setText(dateDuJour());
-		date.setEditable(false);
 		page.getChildren().add(formulaire("Créer une réservation",
 			rangee(champEtiquete("E-mail de l’usager", mail), champEtiquete("Titre", nomOeuvre)),
-			rangee(champEtiquete("Auteur", auteur), champEtiquete("Date", date)),
+			rangee(champEtiquete("Auteur", auteur)),
 			"Réserver", "Réservation créée.",
-			() -> gestion.Reserver(valeur(mail), valeur(nomOeuvre), valeur(auteur), dateSaisie(date))));
+			() -> gestion.Reserver(valeur(mail), valeur(nomOeuvre), valeur(auteur))));
 		return page;
 	}
 
 	private VBox creerPageEmprunt() {
-		VBox page = creerPage("Emprunts", "Formulaire préparé pour les opérations d’emprunt.");
-		Label avertissement = new Label(
-			"Les opérations d’emprunt restent à implémenter dans la classe Emprunt."
-		);
-		avertissement.getStyleClass().add("notice");
-		page.getChildren().add(avertissement);
+		VBox page = creerPage("Emprunts", "Créer un emprunt ou le supprimer depuis son identifiant.");
 
-		TextField date = champDate();
-		date.setText(dateDuJour());
+		TableView<Emprunt> emprunts = tableau();
+		emprunts.getColumns().addAll(
+			colonne("ID", emprunt -> Integer.toString(emprunt.getId())),
+			colonne("Usager", emprunt -> emprunt.getUsager().getMail()),
+			colonne("Œuvre", emprunt -> emprunt.getOeuvre().getNom()),
+			colonne("Exemplaire", emprunt -> Integer.toString(emprunt.getExemplaire().getId())),
+			colonne("Emprunté le", emprunt -> dateAffichage(emprunt.getDate_emprunt())),
+			colonne("Rendu le", emprunt -> dateAffichage(emprunt.getDate_rendu()))
+		);
+		chargerTout(emprunts, gestion::ListerEmprunts);
+		page.getChildren().add(panneauTableau("Emprunts enregistrés", emprunts));
+
 		TextField mail = champ("E-mail de l’usager");
 		TextField nomOeuvre = champ("Titre de l’œuvre");
 		TextField auteur = champ("Auteur");
-		TextField exemplaireId = champ("Identifiant numérique");
 		page.getChildren().add(formulaire("Créer un emprunt",
-			rangee(champEtiquete("Date", date), champEtiquete("E-mail de l’usager", mail)),
-			rangee(champEtiquete("Titre", nomOeuvre), champEtiquete("Auteur", auteur)),
-			rangee(champEtiquete("ID de l’exemplaire", exemplaireId)),
+			rangee(champEtiquete("E-mail de l’usager", mail), champEtiquete("Titre", nomOeuvre)),
+			rangee(champEtiquete("Auteur", auteur)),
 			"Emprunter", "Emprunt créé.",
-			() -> gestion.Emprunter(dateSaisie(date), valeur(mail), valeur(nomOeuvre), valeur(auteur),
-				entier(exemplaireId))));
+			() -> gestion.Emprunter(valeur(mail), valeur(nomOeuvre), valeur(auteur))));
 
 		TextField empruntId = champ("Identifiant numérique");
-		page.getChildren().add(formulaire("Supprimer un emprunt",
-			rangee(champEtiquete("ID de l’emprunt", empruntId)),
-			"Supprimer", "Emprunt supprimé.",
-			() -> gestion.SupprimerEmprunt(entier(empruntId))));
+		TextField mailRendu = champ("E-mail de l’usager");
+		TextField nomOeuvreRendu = champ("Titre de l’œuvre");
+		TextField auteurRendu = champ("Auteur");
+		page.getChildren().add(formulaire("Rendre un emprunt",
+			rangee(champEtiquete("ID de l’emprunt", empruntId), champEtiquete("E-mail de l’usager", mailRendu)),
+			rangee(champEtiquete("Titre", nomOeuvreRendu), champEtiquete("Auteur", auteurRendu)),
+			"Rendre", "Emprunt rendu.",
+			() -> gestion.RendreEmprunt(entier(empruntId), valeur(nomOeuvreRendu), valeur(auteurRendu),
+				valeur(mailRendu))));
 		return page;
 	}
 
@@ -618,9 +626,25 @@ public class IHM extends Application {
 		}
 	}
 
+	private <T> void chargerTout(TableView<T> tableau, ListeAction<T> action) {
+		try {
+			tableau.getItems().setAll(action.executer());
+		} catch (SQLException e) {
+			status.setText("Erreur : " + messageErreur(e));
+			if (!status.getStyleClass().contains("status-error")) {
+				status.getStyleClass().add("status-error");
+			}
+		}
+	}
+
 	@FunctionalInterface
 	private interface DatabaseAction {
 		void executer() throws SQLException;
+	}
+
+	@FunctionalInterface
+	private interface ListeAction<T> {
+		List<T> executer() throws SQLException;
 	}
 
 	public static void main(String[] args) {

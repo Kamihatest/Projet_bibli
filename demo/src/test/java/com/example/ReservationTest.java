@@ -101,11 +101,10 @@ class ReservationTest {
         assertEquals(1, Exemplaire.Rechercher(oeuvre).size());
         assertEquals(exemplaire.getId(), Exemplaire.Rechercher(oeuvre).get(0).getId());
         assertEquals(1, Reservation.Rechercher(
-            usager.getNom().toUpperCase(Locale.ROOT),
-            usager.getPrenom().toUpperCase(Locale.ROOT),
-            "05-12-2026").size());
+            usager.getMail().toUpperCase(Locale.ROOT),
+            oeuvre.getNom().toUpperCase(Locale.ROOT)).size());
         assertEquals(reservation.getId(),
-            Reservation.Rechercher(usager.getNom(), usager.getPrenom(), "05-12-2026").get(0).getId());
+            Reservation.Rechercher(usager.getMail(), oeuvre.getNom()).get(0).getId());
     }
 
     @Test

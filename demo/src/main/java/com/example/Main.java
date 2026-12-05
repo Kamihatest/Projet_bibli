@@ -47,7 +47,7 @@ public class Main {
 
         System.out.println();
         System.out.println("--- Modifier Exemplaire ---");
-        exemplaire.ModifierExemplaire("Emprunté");
+        exemplaire.ModifierExemplaire("emprunté");
         Exemplaire exemplaireModifie = Exemplaire.IdentifierExemplaire(exemplaire.getId());
         System.out.println("Nouvel état en base : " + exemplaireModifie.getEtat());
 

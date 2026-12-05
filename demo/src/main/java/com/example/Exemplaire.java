@@ -13,6 +13,7 @@ public class Exemplaire {
 
 	private Integer Id;
 	private String Etat;
+	private String NomOeuvre;
 
 	/**
 	 *
@@ -47,13 +48,33 @@ public class Exemplaire {
 		this.Etat = etat.toLowerCase(Locale.ROOT);
 	}
 
+	private Exemplaire(int id, String etat, String nomOeuvre) {
+		this(id, etat);
+		this.NomOeuvre = nomOeuvre;
+	}
+
 	/**
 	 *
 	 * @param Oeuvre
 	 */
-	public Exemplaire Identifier(Oeuvre Oeuvre) {
-		// TODO - implement Exemplaire.Identifier
-		throw new UnsupportedOperationException();
+	public static Exemplaire Identifier(Oeuvre Oeuvre) throws SQLException {
+		if (Oeuvre == null || Oeuvre.getId() <= 0) {
+			throw new IllegalArgumentException("Une œuvre enregistrée est requise pour identifier un exemplaire disponible.");
+		}
+
+		String sql = "SELECT id, etat FROM exemplaire WHERE oeuvre_id = ? AND etat = 'en rayon' ORDER BY id LIMIT 1";
+
+		try (Connection conn = DatabaseConnection.getConnection();
+			 PreparedStatement pstmt = conn.prepareStatement(sql)) {
+			pstmt.setInt(1, Oeuvre.getId());
+
+			try (ResultSet rs = pstmt.executeQuery()) {
+				if (rs.next()) {
+					return new Exemplaire(rs.getInt("id"), rs.getString("etat"));
+				}
+			}
+		}
+		return null;
 	}
 
 	/**
@@ -90,8 +111,23 @@ public class Exemplaire {
 
 			try (ResultSet rs = pstmt.executeQuery()) {
 				while (rs.next()) {
-					exemplaires.add(new Exemplaire(rs.getInt("id"), rs.getString("etat")));
+					exemplaires.add(new Exemplaire(rs.getInt("id"), rs.getString("etat"), oeuvre.getNom()));
 				}
+			}
+		}
+		return exemplaires;
+	}
+
+	public static List<Exemplaire> ListerTous() throws SQLException {
+		String sql = "SELECT exemplaire.id, exemplaire.etat, oeuvre.nom AS nom_oeuvre "
+				   + "FROM exemplaire JOIN oeuvre ON oeuvre.id = exemplaire.oeuvre_id ORDER BY exemplaire.id";
+		List<Exemplaire> exemplaires = new ArrayList<>();
+
+		try (Connection conn = DatabaseConnection.getConnection();
+			 PreparedStatement pstmt = conn.prepareStatement(sql);
+			 ResultSet rs = pstmt.executeQuery()) {
+			while (rs.next()) {
+				exemplaires.add(new Exemplaire(rs.getInt("id"), rs.getString("etat"), rs.getString("nom_oeuvre")));
 			}
 		}
 		return exemplaires;
@@ -162,5 +198,6 @@ public class Exemplaire {
 
 	public Integer getId() { return Id; }
 	public String getEtat() { return Etat; }
+	public String getNomOeuvre() { return NomOeuvre; }
 
 }

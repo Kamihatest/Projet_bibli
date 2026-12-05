@@ -1,0 +1,1 @@
+ALTER TABLE emprunt ADD COLUMN IF NOT EXISTS date_rendu VARCHAR(10);

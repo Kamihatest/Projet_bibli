@@ -1,0 +1,80 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-Bibliotheque}
+      POSTGRES_USER: ${POSTGRES_USER:-bibliotheque}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env and set POSTGRES_PASSWORD}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./demo/src/main/resources/db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  tests:
+    profiles: ["test"]
+    build:
+      context: ./demo
+      dockerfile: Dockerfile
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-Bibliotheque}
+      DB_USER: ${POSTGRES_USER:-bibliotheque}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env and set POSTGRES_PASSWORD}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    profiles: ["app"]
+    build:
+      context: ./demo
+      dockerfile: Dockerfile
+    command: ["mvn", "--batch-mode", "exec:java", "-Dexec.mainClass=com.example.Main"]
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-Bibliotheque}
+      DB_USER: ${POSTGRES_USER:-bibliotheque}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env and set POSTGRES_PASSWORD}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  backup:
+    profiles: ["backup"]
+    image: postgres:16-alpine
+    environment:
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER:-bibliotheque}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env and set POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB:-Bibliotheque}
+    volumes:
+      - ./backup:/backup
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["pg_dump --format=custom --file=/backup/Bibliotheque.dump"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  restore:
+    profiles: ["restore"]
+    image: postgres:16-alpine
+    environment:
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER:-bibliotheque}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env and set POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB:-Bibliotheque}
+    volumes:
+      - ./backup:/backup:ro
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - pg_restore --exit-on-error --clean --if-exists --no-owner --no-acl --dbname="$${PGDATABASE}" /backup/Bibliotheque.dump
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  postgres_data:

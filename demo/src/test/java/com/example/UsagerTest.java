@@ -37,7 +37,7 @@ class UsagerTest {
         assertEquals(mailCree, retrouve.getMail());
         assertNull(usagerCree.Identifier(nom, "Autre"));
 
-        Usager retrouveParMail = usagerCree.IdentifierParMail(mailCree);
+        Usager retrouveParMail = Usager.IdentifierParMail(mailCree);
         assertNotNull(retrouveParMail);
         assertEquals(usagerCree.getId(), retrouveParMail.getId());
     }
@@ -45,7 +45,7 @@ class UsagerTest {
     @Test
     void modificationMetAJourLaBaseEtLObjet() throws SQLException {
         creerUsager();
-        Usager usager = usagerCree.IdentifierParMail(mailCree);
+        Usager usager = Usager.IdentifierParMail(mailCree);
         assertNotNull(usager);
 
         String nouveauMail = UUID.randomUUID().toString().substring(0, 8) + "@example.test";
@@ -53,13 +53,32 @@ class UsagerTest {
         mailCree = nouveauMail;
         usagerCree = usager;
 
-        Usager relu = usager.IdentifierParMail(nouveauMail);
+        Usager relu = Usager.IdentifierParMail(nouveauMail);
         assertNotNull(relu);
         assertEquals("2026-12-01", relu.getDate_de_Cotisation());
         assertEquals("Modifie", relu.getPrenom());
         assertEquals("0612345678", relu.getTelephone());
         assertEquals(usager.getId(), relu.getId());
         assertEquals(nouveauMail, usager.getMail());
+    }
+
+    @Test
+    void mainCreeUsagerSiAbsentEtEviteLesDoublons() throws SQLException {
+        String mailExemple = "Lucas@bibliotheque.test";
+        Usager avant = Usager.IdentifierParMail(mailExemple);
+
+        Main.main(new String[0]);
+        Usager apresCreation = Usager.IdentifierParMail(mailExemple);
+        assertNotNull(apresCreation);
+        if (avant == null) {
+            usagerCree = apresCreation;
+            mailCree = mailExemple;
+        }
+
+        Main.main(new String[0]);
+        Usager retrouve = Usager.IdentifierParMail(mailExemple);
+        assertNotNull(retrouve);
+        assertEquals(apresCreation.getId(), retrouve.getId());
     }
 
     @Test
@@ -91,7 +110,7 @@ class UsagerTest {
         }
     }
 
-    private Usager creerUsager() {
+    private Usager creerUsager() throws SQLException {
         String suffixe = UUID.randomUUID().toString().substring(0, 8);
         String nom = "JUnit" + suffixe;
         mailCree = suffixe + "@example.test";

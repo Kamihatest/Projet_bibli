@@ -1,7 +1,6 @@
 package com.example;
 
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -26,7 +25,7 @@ public class Usager {
         String sql = "INSERT INTO usager (date_de_cotisation, nom, prenom, mail, telephone) "
                    + "VALUES (?, ?, ?, ?, ?) RETURNING id";
 
-        try (Connection conn = getConnection();
+        try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
             pstmt.setString(1, this.Date_de_Cotisation);
             pstmt.setString(2, this.Nom);
@@ -52,7 +51,7 @@ public class Usager {
         this.Telephone = Telephone;
     }
 
-    public Usager Identifier(String Nom, String Prenom) throws SQLException {
+    public static Usager Identifier(String Nom, String Prenom) throws SQLException {
         if (Nom == null || Nom.isBlank() || Prenom == null || Prenom.isBlank()) {
             throw new IllegalArgumentException("Le nom et le prénom sont requis pour rechercher un usager.");
         }
@@ -60,7 +59,7 @@ public class Usager {
         String sql = "SELECT id, date_de_cotisation, nom, prenom, mail, telephone "
                    + "FROM usager WHERE nom = ? AND prenom = ?";
 
-        try (Connection conn = getConnection();
+        try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
             pstmt.setString(1, Nom);
             pstmt.setString(2, Prenom);
@@ -89,7 +88,7 @@ public class Usager {
         String sql = "SELECT id, date_de_cotisation, nom, prenom, mail, telephone "
                    + "FROM usager WHERE mail = ?";
 
-        try (Connection conn = getConnection();
+        try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
             pstmt.setString(1, Mail);
 
@@ -107,23 +106,6 @@ public class Usager {
             }
         }
         return null;
-    }
-
-    // Méthode centralisée pour ouvrir la connexion avec les identifiants masqués
-    private static Connection getConnection() throws SQLException {
-        String url = System.getenv("DB_URL");
-        String user = System.getenv("DB_USER");
-        String password = System.getenv("DB_PASSWORD");
-
-        if (url == null || url.isBlank() || user == null || user.isBlank()
-                || password == null || password.isBlank()) {
-            throw new SQLException(
-                "Configuration PostgreSQL manquante. Définissez DB_URL, DB_USER et DB_PASSWORD "
-                    + "avec les paramètres de PostgreSQL dans Docker."
-            );
-        }
-
-        return DriverManager.getConnection(url, user, password);
     }
 
     // Getters
@@ -152,7 +134,7 @@ public class Usager {
         String sql = "UPDATE usager SET date_de_cotisation = ?, nom = ?, prenom = ?, mail = ?, telephone = ? "
                    + "WHERE id = ?";
 
-        try (Connection conn = getConnection();
+        try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
             pstmt.setString(1, Date_de_Cotisation);
             pstmt.setString(2, Nom);
@@ -192,7 +174,7 @@ public class Usager {
             sql = "DELETE FROM usager WHERE nom = ? AND prenom = ?";
         }
 
-        try (Connection conn = getConnection();
+        try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
             if (Mail != null && !Mail.isBlank()) {
                 pstmt.setString(1, Mail);

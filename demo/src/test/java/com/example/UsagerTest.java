@@ -1,0 +1,102 @@
+package com.example;
+
+import java.sql.SQLException;
+import java.util.UUID;
+
+import org.junit.jupiter.api.AfterEach;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.Test;
+
+class UsagerTest {
+
+    private Usager usagerCree;
+    private String mailCree;
+
+    @Test
+    void creationEnregistreEtRendUsagerLisible() throws SQLException {
+        String suffixe = UUID.randomUUID().toString().substring(0, 8);
+        String nom = "JUnit" + suffixe;
+        mailCree = suffixe + "@example.test";
+
+        usagerCree = new Usager(
+            "2026-11-16",
+            nom,
+            "Test",
+            mailCree,
+            "0698765432"
+        );
+
+        assertTrue(usagerCree.getId() > 0, "L'insertion doit fournir l'identifiant généré en base");
+
+        Usager retrouve = usagerCree.Identifier(nom, "Test");
+        assertNotNull(retrouve, "L'usager créé doit pouvoir être relu depuis la base");
+        assertEquals(usagerCree.getId(), retrouve.getId());
+        assertEquals(mailCree, retrouve.getMail());
+        assertNull(usagerCree.Identifier(nom, "Autre"));
+
+        Usager retrouveParMail = usagerCree.IdentifierParMail(mailCree);
+        assertNotNull(retrouveParMail);
+        assertEquals(usagerCree.getId(), retrouveParMail.getId());
+    }
+
+    @Test
+    void modificationMetAJourLaBaseEtLObjet() throws SQLException {
+        creerUsager();
+        Usager usager = usagerCree.IdentifierParMail(mailCree);
+        assertNotNull(usager);
+
+        String nouveauMail = UUID.randomUUID().toString().substring(0, 8) + "@example.test";
+        usager.ModifierUsager("2026-12-01", usager.getNom(), "Modifie", nouveauMail, "0612345678");
+        mailCree = nouveauMail;
+        usagerCree = usager;
+
+        Usager relu = usager.IdentifierParMail(nouveauMail);
+        assertNotNull(relu);
+        assertEquals("2026-12-01", relu.getDate_de_Cotisation());
+        assertEquals("Modifie", relu.getPrenom());
+        assertEquals("0612345678", relu.getTelephone());
+        assertEquals(usager.getId(), relu.getId());
+        assertEquals(nouveauMail, usager.getMail());
+    }
+
+    @Test
+    void suppressionUtiliseLeMailQuandIlEstFourni() throws SQLException {
+        Usager usager = creerUsager();
+
+        usager.SupprimerUsager(usager.getNom(), usager.getPrenom(), mailCree);
+
+        assertNull(usager.Identifier(usager.getNom(), usager.getPrenom()));
+        usagerCree = null;
+        mailCree = null;
+    }
+
+    @Test
+    void suppressionAccepteNomEtPrenomSansMail() throws SQLException {
+        Usager usager = creerUsager();
+
+        usager.SupprimerUsager(usager.getNom(), usager.getPrenom(), null);
+
+        assertNull(usager.Identifier(usager.getNom(), usager.getPrenom()));
+        usagerCree = null;
+        mailCree = null;
+    }
+
+    @AfterEach
+    void supprimerUsagerCree() throws SQLException {
+        if (usagerCree != null) {
+            usagerCree.SupprimerUsager(null, null, mailCree);
+        }
+    }
+
+    private Usager creerUsager() {
+        String suffixe = UUID.randomUUID().toString().substring(0, 8);
+        String nom = "JUnit" + suffixe;
+        mailCree = suffixe + "@example.test";
+        usagerCree = new Usager("2026-11-16", nom, "Test", mailCree, "0698765432");
+        assertTrue(usagerCree.getId() > 0, "L'insertion de l'usager de test doit réussir");
+        return usagerCree;
+    }
+}

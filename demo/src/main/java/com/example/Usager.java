@@ -73,14 +73,18 @@ public class Usager {
         this.Telephone = Telephone;
     }
 
-    public Usager Identifier(String Nom) {
+    public Usager Identifier(String Nom, String Prenom) throws SQLException {
+        if (Nom == null || Nom.isBlank() || Prenom == null || Prenom.isBlank()) {
+            throw new IllegalArgumentException("Le nom et le prénom sont requis pour rechercher un usager.");
+        }
+
         String sql = "SELECT id, date_de_cotisation, nom, prenom, mail, telephone "
-                   + "FROM usager WHERE nom = ?";
+                   + "FROM usager WHERE nom = ? AND prenom = ?";
 
         try (Connection conn = getConnection();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
-
             pstmt.setString(1, Nom);
+            pstmt.setString(2, Prenom);
 
             try (ResultSet rs = pstmt.executeQuery()) {
                 if (rs.next()) {
@@ -94,10 +98,34 @@ public class Usager {
                     );
                 }
             }
+        }
+        return null;
+    }
 
-        } catch (SQLException e) {
-            System.err.println("Erreur lors de la recherche de l'usager : " + e.getMessage());
-            e.printStackTrace();
+    public Usager IdentifierParMail(String Mail) throws SQLException {
+        if (Mail == null || Mail.isBlank()) {
+            throw new IllegalArgumentException("Un mail est requis pour rechercher un usager.");
+        }
+
+        String sql = "SELECT id, date_de_cotisation, nom, prenom, mail, telephone "
+                   + "FROM usager WHERE mail = ?";
+
+        try (Connection conn = getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setString(1, Mail);
+
+            try (ResultSet rs = pstmt.executeQuery()) {
+                if (rs.next()) {
+                    return new Usager(
+                        rs.getInt("id"),
+                        rs.getString("date_de_cotisation"),
+                        rs.getString("nom"),
+                        rs.getString("prenom"),
+                        rs.getString("mail"),
+                        rs.getString("telephone")
+                    );
+                }
+            }
         }
         return null;
     }
@@ -128,10 +156,35 @@ public class Usager {
 	 * @param Mail
 	 * @param Telephone
 	 */
-	public void ModifierUsager(String Date_de_Cotisation, String Nom, String Prenom, String Mail, String Telephone) {
-		// TODO - implement Usager.ModifierUsager
-		throw new UnsupportedOperationException();
-	}
+	public void ModifierUsager(String Date_de_Cotisation, String Nom, String Prenom, String Mail, String Telephone)
+            throws SQLException {
+        if (id <= 0) {
+            throw new IllegalStateException("Impossible de modifier un usager sans identifiant en base.");
+        }
+
+        String sql = "UPDATE usager SET date_de_cotisation = ?, nom = ?, prenom = ?, mail = ?, telephone = ? "
+                   + "WHERE id = ?";
+
+        try (Connection conn = getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setString(1, Date_de_Cotisation);
+            pstmt.setString(2, Nom);
+            pstmt.setString(3, Prenom);
+            pstmt.setString(4, Mail);
+            pstmt.setString(5, Telephone);
+            pstmt.setInt(6, id);
+
+            if (pstmt.executeUpdate() == 0) {
+                throw new IllegalStateException("Aucun usager trouvé en base avec l'ID : " + id);
+            }
+        }
+
+        this.Date_de_Cotisation = Date_de_Cotisation;
+        this.Nom = Nom;
+        this.Prenom = Prenom;
+        this.Mail = Mail;
+        this.Telephone = Telephone;
+    }
 
 	/**
 	 * 
@@ -139,9 +192,29 @@ public class Usager {
 	 * @param Prenom
 	 * @param Mail
 	 */
-	public void SupprimerUsager(String Nom, String Prenom, String Mail) {
-		// TODO - implement Usager.SupprimerUsager
-		throw new UnsupportedOperationException();
-	}
+	public void SupprimerUsager(String Nom, String Prenom, String Mail) throws SQLException {
+        String sql;
+        if (Mail != null && !Mail.isBlank()) {
+            sql = "DELETE FROM usager WHERE mail = ?";
+        } else {
+            if (Nom == null || Nom.isBlank() || Prenom == null || Prenom.isBlank()) {
+                throw new IllegalArgumentException(
+                    "Un mail est requis, ou à défaut le nom et le prénom."
+                );
+            }
+            sql = "DELETE FROM usager WHERE nom = ? AND prenom = ?";
+        }
+
+        try (Connection conn = getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            if (Mail != null && !Mail.isBlank()) {
+                pstmt.setString(1, Mail);
+            } else {
+                pstmt.setString(1, Nom);
+                pstmt.setString(2, Prenom);
+            }
+            pstmt.executeUpdate();
+        }
+    }
 
 }

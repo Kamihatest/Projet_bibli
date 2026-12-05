@@ -16,6 +16,25 @@ services:
       timeout: 5s
       retries: 12
 
+  migrate:
+    image: postgres:16-alpine
+    environment:
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER:-bibliotheque}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env and set POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB:-Bibliotheque}
+    volumes:
+      - ./demo/src/main/resources/db/init:/migrations:ro
+    command:
+      - psql
+      - --set
+      - ON_ERROR_STOP=1
+      - --file=/migrations/001-create-usager.sql
+      - --file=/migrations/002-create-reservation.sql
+    depends_on:
+      db:
+        condition: service_healthy
+
   tests:
     profiles: ["test"]
     build:
@@ -26,8 +45,8 @@ services:
       DB_USER: ${POSTGRES_USER:-bibliotheque}
       DB_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env and set POSTGRES_PASSWORD}
     depends_on:
-      db:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
 
   app:
     profiles: ["app"]
@@ -40,8 +59,8 @@ services:
       DB_USER: ${POSTGRES_USER:-bibliotheque}
       DB_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env and set POSTGRES_PASSWORD}
     depends_on:
-      db:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
 
   backup:
     profiles: ["backup"]

@@ -5,7 +5,7 @@
 - Docker Desktop avec Docker Compose (`docker compose`)
 - Une connexion Internet au premier lancement pour télécharger les images et dépendances
 
-Le projet utilise PostgreSQL. Compose démarre une base de développement, crée la table `usager` sur un volume neuf et peut exécuter les tests d'intégration Java contre cette base.
+Le projet utilise PostgreSQL. Compose démarre une base de développement, crée les tables `usager` et `reservation`, et peut exécuter les tests d'intégration Java contre cette base.
 
 ## Premier lancement
 
@@ -29,7 +29,7 @@ Exécuter les tests JUnit dans un conteneur après le démarrage de PostgreSQL :
 docker compose --profile test run --build --rm tests
 ```
 
-Les tests vérifient les opérations d'usager actuellement implémentées. Pour arrêter PostgreSQL sans perdre les données :
+Les tests vérifient les opérations d'usager et la création de réservations. Pour arrêter PostgreSQL sans perdre les données :
 
 ```powershell
 docker compose down
@@ -41,7 +41,20 @@ Les données restent dans le volume Docker `postgres_data`. Pour supprimer ce vo
 docker compose down -v
 ```
 
-Le script `demo/src/main/resources/db/init/001-create-usager.sql` n'est exécuté automatiquement que lors de la création d'un volume PostgreSQL vide. Modifier ce script ne modifie pas une base déjà initialisée.
+Les scripts `demo/src/main/resources/db/init/*.sql` sont appliqués par le service `migrate` avant le démarrage de l'application ou des tests. Ils utilisent `CREATE TABLE IF NOT EXISTS`, donc ils ajoutent les tables manquantes sans réinitialiser les données d'un volume existant.
+
+## Réservations
+
+Créer une réservation en Java avec `new Reservation(usager, oeuvre, date)` l'enregistre dans la table `reservation`. La colonne `usager` contient le nom suivi du prénom, `oeuvre` contient le nom de l'œuvre, et `date_de_reservation` garde la date fournie sous forme de texte.
+
+La méthode `Identifier(usager, date)` relit la réservation correspondante et renvoie un objet `Reservation`, ou `null` si aucune ligne ne correspond. Comme elle ne prend pas l'œuvre en critère, elle lève une `SQLException` si plusieurs réservations existent pour le même usager et la même date plutôt que d'en choisir une arbitrairement.
+
+Pour consulter les réservations dans PostgreSQL :
+
+```sql
+SELECT usager, oeuvre, date_de_reservation
+FROM reservation;
+```
 
 ## Lancer le Main pour lire ou créer l'usager d'exemple
 

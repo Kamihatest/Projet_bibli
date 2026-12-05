@@ -63,7 +63,7 @@ docker compose up -d db
 docker compose run --rm migrate
 ```
 
-La base est créée et les scripts ajoutent les données d'exemple. La seconde commande applique aussi les mises à jour du schéma nécessaires. Tu peux la relancer sans supprimer les données.
+La base est créée avec des exemples d'usagers, de livres, de magazines et d'exemplaires, ainsi que quatre réservations et quatre emprunts en cours. La seconde commande applique aussi les mises à jour du schéma nécessaires. Tu peux la relancer sans supprimer les données.
 
 ## 4. Lancer l'application
 

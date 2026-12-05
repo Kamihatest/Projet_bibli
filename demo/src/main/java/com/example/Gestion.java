@@ -3,6 +3,7 @@ package com.example;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 
 public class Gestion {
@@ -63,8 +64,11 @@ public class Gestion {
 	}
 
 	public List<Exemplaire> RechercherExemplaires(String nomOeuvre, String auteur) throws SQLException {
-		Oeuvre oeuvre = Oeuvre.Identifier(nomOeuvre, auteur);
-		return oeuvre == null ? List.of() : Exemplaire.Rechercher(oeuvre);
+		List<Exemplaire> exemplaires = new ArrayList<>();
+		for (Oeuvre oeuvre : Oeuvre.Rechercher(nomOeuvre, auteur)) {
+			exemplaires.addAll(Exemplaire.Rechercher(oeuvre));
+		}
+		return exemplaires;
 	}
 
 	public List<Exemplaire> ListerExemplaires() throws SQLException {
@@ -116,11 +120,6 @@ public class Gestion {
 			throw new IllegalArgumentException("Aucun usager trouvé avec le mail fourni.");
 		}
 		Oeuvre oeuvre = requireOeuvre(nomOeuvre, auteur);
-
-		for (Reservation reservation : Reservation.Rechercher(mailUsager, nomOeuvre)) {
-			Reservation.SupprimerReservation(reservation.getId());
-		}
-
 		Exemplaire exemplaire = Exemplaire.Identifier(oeuvre);
 		if (exemplaire == null) {
 			throw new IllegalStateException("Aucun exemplaire disponible pour cette œuvre.");
@@ -128,19 +127,22 @@ public class Gestion {
 
 		String dateEmprunt = LocalDate.now().format(DateTimeFormatter.ofPattern("dd-MM-yyyy"));
 		new Emprunt(dateEmprunt, usager, oeuvre, exemplaire);
+
+		for (Reservation reservation : Reservation.Rechercher(mailUsager, nomOeuvre)) {
+			Reservation.SupprimerReservation(reservation.getId());
+		}
 	}
 
 	public List<Emprunt> ListerEmprunts() throws SQLException {
 		return Emprunt.ListerTous();
 	}
 
-	public void RendreEmprunt(int idEmprunt, String nomOeuvre, String auteurOeuvre, String mailUsager)
+	public List<Emprunt> RechercherEmprunts(Integer idEmprunt, String mail, String nom, String prenom)
 			throws SQLException {
-		requireOeuvre(nomOeuvre, auteurOeuvre);
-		if (Usager.IdentifierParMail(mailUsager) == null) {
-			throw new IllegalArgumentException("Aucun usager trouvé avec le mail fourni.");
-		}
+		return Emprunt.Rechercher(idEmprunt, mail, nom, prenom);
+	}
 
+	public void RendreEmprunt(int idEmprunt) throws SQLException {
 		Emprunt emprunt = Emprunt.Identifier(idEmprunt);
 		if (emprunt == null) {
 			throw new IllegalArgumentException("Aucun emprunt trouvé avec l'identifiant fourni.");

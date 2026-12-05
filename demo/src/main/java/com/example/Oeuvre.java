@@ -67,18 +67,32 @@ public class Oeuvre {
 	}
 
 	public static List<Oeuvre> Rechercher(String nom, String auteur) throws SQLException {
-		if (nom == null || nom.isBlank() || auteur == null || auteur.isBlank()) {
-			throw new IllegalArgumentException("Le nom et l'auteur sont requis pour rechercher des œuvres.");
+		boolean rechercherNom = nom != null && !nom.isBlank();
+		boolean rechercherAuteur = auteur != null && !auteur.isBlank();
+		if (!rechercherNom && !rechercherAuteur) {
+			throw new IllegalArgumentException("Un titre ou un auteur est requis pour rechercher des œuvres.");
 		}
 
-		String sql = "SELECT id, nom, auteur, nb_resa FROM oeuvre "
-				   + "WHERE LOWER(nom) = ? AND LOWER(auteur) = ? ORDER BY id";
+		StringBuilder sql = new StringBuilder(
+			"SELECT id, nom, auteur, nb_resa FROM oeuvre WHERE 1 = 1");
+		if (rechercherNom) {
+			sql.append(" AND LOWER(nom) = ?");
+		}
+		if (rechercherAuteur) {
+			sql.append(" AND LOWER(auteur) = ?");
+		}
+		sql.append(" ORDER BY id");
 		List<Oeuvre> oeuvres = new ArrayList<>();
 
 		try (Connection conn = DatabaseConnection.getConnection();
-			 PreparedStatement pstmt = conn.prepareStatement(sql)) {
-			pstmt.setString(1, nom.toLowerCase(Locale.ROOT));
-			pstmt.setString(2, auteur.toLowerCase(Locale.ROOT));
+			 PreparedStatement pstmt = conn.prepareStatement(sql.toString())) {
+			int parametre = 1;
+			if (rechercherNom) {
+				pstmt.setString(parametre++, nom.trim().toLowerCase(Locale.ROOT));
+			}
+			if (rechercherAuteur) {
+				pstmt.setString(parametre, auteur.trim().toLowerCase(Locale.ROOT));
+			}
 
 			try (ResultSet rs = pstmt.executeQuery()) {
 				while (rs.next()) {

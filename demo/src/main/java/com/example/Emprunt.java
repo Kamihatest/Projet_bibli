@@ -8,6 +8,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 public class Emprunt {
 
@@ -104,6 +105,78 @@ public class Emprunt {
 		com.example.Exemplaire exemplaire = com.example.Exemplaire.IdentifierExemplaire(exemplaireId);
 
 		return new Emprunt(id, dateEmprunt, dateRendu, usager, oeuvre, exemplaire);
+	}
+
+	public static List<Emprunt> Rechercher(Integer idEmprunt, String mail, String nom, String prenom)
+			throws SQLException {
+		boolean rechercherMail = mail != null && !mail.isBlank();
+		boolean rechercherNom = nom != null && !nom.isBlank();
+		boolean rechercherPrenom = prenom != null && !prenom.isBlank();
+
+		if (idEmprunt != null && idEmprunt <= 0) {
+			throw new IllegalArgumentException("L'identifiant de l'emprunt doit être positif.");
+		}
+		if (rechercherNom != rechercherPrenom) {
+			throw new IllegalArgumentException("Le nom et le prénom doivent être renseignés ensemble.");
+		}
+		if (idEmprunt == null && !rechercherMail && !rechercherNom) {
+			return ListerTous();
+		}
+
+		StringBuilder sql = new StringBuilder(
+			"SELECT e.id, e.date_emprunt, e.date_rendu, e.usager_id, e.oeuvre_id, e.exemplaire_id "
+			+ "FROM emprunt e JOIN usager u ON u.id = e.usager_id WHERE 1 = 1");
+		if (idEmprunt != null) {
+			sql.append(" AND e.id = ?");
+		}
+		if (rechercherMail) {
+			sql.append(" AND LOWER(u.mail) = ?");
+		}
+		if (rechercherNom) {
+			sql.append(" AND LOWER(u.nom) = ? AND LOWER(u.prenom) = ?");
+		}
+		sql.append(" ORDER BY e.id");
+
+		List<int[]> lignes = new ArrayList<>();
+		List<String[]> dates = new ArrayList<>();
+		try (Connection conn = DatabaseConnection.getConnection();
+			 PreparedStatement pstmt = conn.prepareStatement(sql.toString())) {
+			int parametre = 1;
+			if (idEmprunt != null) {
+				pstmt.setInt(parametre++, idEmprunt);
+			}
+			if (rechercherMail) {
+				pstmt.setString(parametre++, mail.trim().toLowerCase(Locale.ROOT));
+			}
+			if (rechercherNom) {
+				pstmt.setString(parametre++, nom.trim().toLowerCase(Locale.ROOT));
+				pstmt.setString(parametre, prenom.trim().toLowerCase(Locale.ROOT));
+			}
+
+			try (ResultSet rs = pstmt.executeQuery()) {
+				while (rs.next()) {
+					lignes.add(new int[] {
+						rs.getInt("id"),
+						rs.getInt("usager_id"),
+						rs.getInt("oeuvre_id"),
+						rs.getInt("exemplaire_id")
+					});
+					dates.add(new String[] { rs.getString("date_emprunt"), rs.getString("date_rendu") });
+				}
+			}
+		}
+
+		List<Emprunt> emprunts = new ArrayList<>();
+		for (int i = 0; i < lignes.size(); i++) {
+			int[] identifiants = lignes.get(i);
+			String[] datesEmprunt = dates.get(i);
+			com.example.Usager usager = identifierUsagerParId(identifiants[1]);
+			com.example.Oeuvre oeuvre = identifierOeuvreParId(identifiants[2]);
+			com.example.Exemplaire exemplaire = com.example.Exemplaire.IdentifierExemplaire(identifiants[3]);
+			emprunts.add(new Emprunt(
+				identifiants[0], datesEmprunt[0], datesEmprunt[1], usager, oeuvre, exemplaire));
+		}
+		return emprunts;
 	}
 
 	public static List<Emprunt> ListerTous() throws SQLException {

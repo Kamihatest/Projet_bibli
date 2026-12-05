@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Function;
@@ -40,6 +41,7 @@ public class IHM extends Application {
 	private final Gestion gestion = new Gestion();
 	private final BorderPane root = new BorderPane();
 	private final Label status = new Label("Prêt");
+	private final List<Runnable> rafraichisseursPage = new ArrayList<>();
 
 	@Override
 	public void start(Stage stage) {
@@ -77,6 +79,7 @@ public class IHM extends Application {
 	}
 
 	private VBox creerAccueil() {
+		rafraichisseursPage.clear();
 		VBox page = creerPage(
 			"Bienvenue dans votre bibliothèque",
 			"Choisissez une rubrique pour gérer les usagers, les œuvres et les opérations."
@@ -97,6 +100,7 @@ public class IHM extends Application {
 	}
 
 	private void afficherPage(String section) {
+		rafraichisseursPage.clear();
 		switch (section) {
 			case "Usager":
 				root.setCenter(conteneurScrollable(creerPageUsager()));
@@ -137,7 +141,7 @@ public class IHM extends Application {
 			rangee(champEtiquete("Nom", nomRecherche), champEtiquete("Prénom", prenomRecherche)),
 			"Rechercher", "Recherche terminée.",
 			() -> usagers.getItems().setAll(
-				gestion.RechercherUsagers(valeur(nomRecherche), valeur(prenomRecherche)))));
+				gestion.RechercherUsagers(valeur(nomRecherche), valeur(prenomRecherche))), false));
 		page.getChildren().add(panneauTableau("Résultats", usagers));
 
 		TextField dateCreation = champDate();
@@ -151,7 +155,7 @@ public class IHM extends Application {
 			rangee(champEtiquete("E-mail", mailCreation), champEtiquete("Téléphone", telephoneCreation)),
 			"Créer", "Usager créé.",
 			() -> gestion.CreeUsager(dateSaisie(dateCreation), valeur(nomCreation), valeur(prenomCreation),
-				valeur(mailCreation), valeur(telephoneCreation))));
+				valeur(mailCreation), valeur(telephoneCreation)), true));
 
 		TextField mailActuel = champ("E-mail actuel");
 		TextField dateModification = champDate();
@@ -168,7 +172,7 @@ public class IHM extends Application {
 			"Modifier", "Usager modifié.",
 			() -> gestion.ModifierUsager(valeur(mailActuel), dateSaisie(dateModification),
 				valeur(nomModification), valeur(prenomModification), valeur(nouveauMail),
-				valeur(telephoneModification))));
+				valeur(telephoneModification)), true));
 
 		TextField nomSuppression = champ("Nom (si aucun e-mail)");
 		TextField prenomSuppression = champ("Prénom (si aucun e-mail)");
@@ -178,7 +182,7 @@ public class IHM extends Application {
 				champEtiquete("Prénom", prenomSuppression), champEtiquete("E-mail", mailSuppression)),
 			"Supprimer", "Usager supprimé.",
 			() -> gestion.SupprimerUsager(valeur(nomSuppression), valeur(prenomSuppression),
-				valeur(mailSuppression))));
+				valeur(mailSuppression)), true));
 		return page;
 	}
 
@@ -199,7 +203,7 @@ public class IHM extends Application {
 			rangee(champEtiquete("Titre", nomRecherche), champEtiquete("Auteur", auteurRecherche)),
 			"Rechercher", "Recherche terminée.",
 			() -> oeuvres.getItems().setAll(
-				gestion.RechercherOeuvres(valeur(nomRecherche), valeur(auteurRecherche)))));
+				gestion.RechercherOeuvres(valeur(nomRecherche), valeur(auteurRecherche))), false));
 		page.getChildren().add(panneauTableau("Résultats", oeuvres));
 
 		TextField nom = champ("Titre");
@@ -213,14 +217,14 @@ public class IHM extends Application {
 			rangee(champEtiquete("Titre", nom), champEtiquete("Auteur", auteur)),
 			rangee(champEtiquete("Type", type), champEtiquete("Numéro", numero)),
 			"Créer", "Œuvre créée.",
-			() -> gestion.CreeOeuvre(valeur(nom), valeur(auteur), type.getValue(), valeur(numero))));
+			() -> gestion.CreeOeuvre(valeur(nom), valeur(auteur), type.getValue(), valeur(numero)), true));
 
 		TextField nomSuppression = champ("Titre");
 		TextField auteurSuppression = champ("Auteur");
 		page.getChildren().add(formulaire("Supprimer une œuvre",
 			rangee(champEtiquete("Titre", nomSuppression), champEtiquete("Auteur", auteurSuppression)),
 			"Supprimer", "Œuvre supprimée.",
-			() -> gestion.SupprimerOeuvre(valeur(nomSuppression), valeur(auteurSuppression))));
+			() -> gestion.SupprimerOeuvre(valeur(nomSuppression), valeur(auteurSuppression)), true));
 		return page;
 	}
 
@@ -240,7 +244,7 @@ public class IHM extends Application {
 			rangee(champEtiquete("Titre", nomRecherche), champEtiquete("Auteur", auteurRecherche)),
 			"Rechercher", "Recherche terminée.",
 			() -> exemplaires.getItems().setAll(
-				gestion.RechercherExemplaires(valeur(nomRecherche), valeur(auteurRecherche)))));
+				gestion.RechercherExemplaires(valeur(nomRecherche), valeur(auteurRecherche))), false));
 		page.getChildren().add(panneauTableau("Résultats", exemplaires, "Supprimer la sélection",
 			"Exemplaire supprimé.", () -> {
 				Exemplaire selection = exemplaires.getSelectionModel().getSelectedItem();
@@ -249,14 +253,14 @@ public class IHM extends Application {
 				}
 				gestion.SupprimerExemplaire(selection.getId());
 				exemplaires.getItems().remove(selection);
-			}, nomRecherche, auteurRecherche));
+			}, true, nomRecherche, auteurRecherche));
 
 		TextField nomOeuvre = champ("Titre de l’œuvre");
 		TextField auteur = champ("Auteur");
 		page.getChildren().add(formulaire("Créer un exemplaire",
 			rangee(champEtiquete("Titre de l’œuvre", nomOeuvre), champEtiquete("Auteur", auteur)),
 			"Créer", "Exemplaire créé.",
-			() -> gestion.CreeExemplaire(valeur(nomOeuvre), valeur(auteur))));
+			() -> gestion.CreeExemplaire(valeur(nomOeuvre), valeur(auteur)), true));
 
 		TextField idModification = champ("Identifiant numérique");
 		ComboBox<String> etat = new ComboBox<>(
@@ -267,7 +271,7 @@ public class IHM extends Application {
 		page.getChildren().add(formulaire("Modifier un exemplaire",
 			rangee(champEtiquete("ID de l’exemplaire", idModification), champEtiquete("Nouvel état", etat)),
 			"Modifier", "Exemplaire modifié.",
-			() -> gestion.ModifierExemplaire(entier(idModification), etat.getValue())));
+			() -> gestion.ModifierExemplaire(entier(idModification), etat.getValue()), true));
 		return page;
 	}
 
@@ -289,7 +293,7 @@ public class IHM extends Application {
 				champEtiquete("Titre", nomOeuvreRecherche)),
 			"Rechercher", "Recherche terminée.",
 			() -> reservations.getItems().setAll(gestion.RechercherReservations(
-				valeur(mailUsagerRecherche), valeur(nomOeuvreRecherche)))));
+				valeur(mailUsagerRecherche), valeur(nomOeuvreRecherche))), false));
 		page.getChildren().add(panneauTableau("Résultats", reservations, "Annuler la sélection",
 			"Réservation annulée.", () -> {
 				Reservation selection = reservations.getSelectionModel().getSelectedItem();
@@ -300,7 +304,7 @@ public class IHM extends Application {
 					throw new IllegalStateException("La réservation sélectionnée n'existe plus.");
 				}
 				reservations.getItems().remove(selection);
-			}, mailUsagerRecherche, nomOeuvreRecherche));
+			}, true, mailUsagerRecherche, nomOeuvreRecherche));
 
 		TextField mail = champ("E-mail de l’usager");
 		TextField nomOeuvre = champ("Titre de l’œuvre");
@@ -309,23 +313,39 @@ public class IHM extends Application {
 			rangee(champEtiquete("E-mail de l’usager", mail), champEtiquete("Titre", nomOeuvre)),
 			rangee(champEtiquete("Auteur", auteur)),
 			"Réserver", "Réservation créée.",
-			() -> gestion.Reserver(valeur(mail), valeur(nomOeuvre), valeur(auteur))));
+			() -> gestion.Reserver(valeur(mail), valeur(nomOeuvre), valeur(auteur)), true));
 		return page;
 	}
 
 	private VBox creerPageEmprunt() {
-		VBox page = creerPage("Emprunts", "Créer un emprunt ou le supprimer depuis son identifiant.");
+		VBox page = creerPage("Emprunts", "Rechercher un emprunt, en créer un ou déclarer son retour.");
 
+		TextField idRecherche = champ("Identifiant");
+		TextField mailRecherche = champ("E-mail de l’usager");
+		TextField nomRecherche = champ("Nom de l’usager");
+		TextField prenomRecherche = champ("Prénom de l’usager");
 		TableView<Emprunt> emprunts = tableau();
 		emprunts.getColumns().addAll(
 			colonne("ID", emprunt -> Integer.toString(emprunt.getId())),
-			colonne("Usager", emprunt -> emprunt.getUsager().getMail()),
+			colonne("E-mail", emprunt -> emprunt.getUsager().getMail()),
+			colonne("Nom", emprunt -> emprunt.getUsager().getNom()),
+			colonne("Prénom", emprunt -> emprunt.getUsager().getPrenom()),
 			colonne("Œuvre", emprunt -> emprunt.getOeuvre().getNom()),
 			colonne("Exemplaire", emprunt -> Integer.toString(emprunt.getExemplaire().getId())),
 			colonne("Emprunté le", emprunt -> dateAffichage(emprunt.getDate_emprunt())),
 			colonne("Rendu le", emprunt -> dateAffichage(emprunt.getDate_rendu()))
 		);
 		chargerTout(emprunts, gestion::ListerEmprunts);
+		page.getChildren().add(formulaire("Rechercher un emprunt",
+			rangee(champEtiquete("ID", idRecherche), champEtiquete("E-mail", mailRecherche)),
+			rangee(champEtiquete("Nom", nomRecherche), champEtiquete("Prénom", prenomRecherche)),
+			"Rechercher", "Recherche terminée.",
+			() -> {
+				String idTexte = valeur(idRecherche);
+				Integer id = idTexte.isBlank() ? null : entier(idRecherche);
+				emprunts.getItems().setAll(gestion.RechercherEmprunts(
+					id, valeur(mailRecherche), valeur(nomRecherche), valeur(prenomRecherche)));
+			}, false));
 		page.getChildren().add(panneauTableau("Emprunts enregistrés", emprunts));
 
 		TextField mail = champ("E-mail de l’usager");
@@ -335,18 +355,13 @@ public class IHM extends Application {
 			rangee(champEtiquete("E-mail de l’usager", mail), champEtiquete("Titre", nomOeuvre)),
 			rangee(champEtiquete("Auteur", auteur)),
 			"Emprunter", "Emprunt créé.",
-			() -> gestion.Emprunter(valeur(mail), valeur(nomOeuvre), valeur(auteur))));
+			() -> gestion.Emprunter(valeur(mail), valeur(nomOeuvre), valeur(auteur)), true));
 
 		TextField empruntId = champ("Identifiant numérique");
-		TextField mailRendu = champ("E-mail de l’usager");
-		TextField nomOeuvreRendu = champ("Titre de l’œuvre");
-		TextField auteurRendu = champ("Auteur");
 		page.getChildren().add(formulaire("Rendre un emprunt",
-			rangee(champEtiquete("ID de l’emprunt", empruntId), champEtiquete("E-mail de l’usager", mailRendu)),
-			rangee(champEtiquete("Titre", nomOeuvreRendu), champEtiquete("Auteur", auteurRendu)),
+			rangee(champEtiquete("ID de l’emprunt", empruntId)),
 			"Rendre", "Emprunt rendu.",
-			() -> gestion.RendreEmprunt(entier(empruntId), valeur(nomOeuvreRendu), valeur(auteurRendu),
-				valeur(mailRendu))));
+			() -> gestion.RendreEmprunt(entier(empruntId)), true));
 		return page;
 	}
 
@@ -400,12 +415,13 @@ public class IHM extends Application {
 	}
 
 	private VBox panneauTableau(String titre, TableView<?> tableau, String texteBouton,
-			String messageSucces, DatabaseAction action, TextField... champsARemettreAZero) {
+			String messageSucces, DatabaseAction action, boolean rafraichir,
+			TextField... champsARemettreAZero) {
 		VBox panneau = panneauTableau(titre, tableau);
 		Button bouton = new Button(texteBouton);
 		bouton.getStyleClass().add("primary-button");
 		bouton.setOnAction(event -> executerAction(
-			messageSucces, action, () -> effacerChamps(champsARemettreAZero)));
+			messageSucces, action, () -> effacerChamps(champsARemettreAZero), rafraichir));
 		panneau.getChildren().add(bouton);
 		return panneau;
 	}
@@ -491,12 +507,12 @@ public class IHM extends Application {
 	}
 
 	private VBox formulaire(String titre, Node ligneChamps, String texteBouton,
-			String messageSucces, DatabaseAction action) {
-		return formulaire(titre, ligneChamps, null, texteBouton, messageSucces, action);
+			String messageSucces, DatabaseAction action, boolean rafraichir) {
+		return formulaire(titre, ligneChamps, null, texteBouton, messageSucces, action, rafraichir);
 	}
 
 	private VBox formulaire(String titre, Node ligneChamps1, Node ligneChamps2,
-			String texteBouton, String messageSucces, DatabaseAction action) {
+			String texteBouton, String messageSucces, DatabaseAction action, boolean rafraichir) {
 		VBox panneau = new VBox(14);
 		panneau.getStyleClass().add("form-card");
 		Label titreLabel = new Label(titre);
@@ -511,14 +527,15 @@ public class IHM extends Application {
 		Button actionButton = new Button(texteBouton);
 		actionButton.getStyleClass().add("primary-button");
 		actionButton.setOnAction(event -> executerAction(
-			messageSucces, action, () -> effacerChampsDans(panneau)));
+			messageSucces, action, () -> effacerChampsDans(panneau), rafraichir));
 		panneau.getChildren().add(actionButton);
 		return panneau;
 	}
 
 	private VBox formulaire(String titre, Node ligneChamps1, Node ligneChamps2, Node ligneChamps3,
-			String texteBouton, String messageSucces, DatabaseAction action) {
-		VBox panneau = formulaire(titre, ligneChamps1, ligneChamps2, texteBouton, messageSucces, action);
+			String texteBouton, String messageSucces, DatabaseAction action, boolean rafraichir) {
+		VBox panneau = formulaire(
+			titre, ligneChamps1, ligneChamps2, texteBouton, messageSucces, action, rafraichir);
 		if (ligneChamps3 != null) {
 			panneau.getChildren().add(panneau.getChildren().size() - 1, ligneChamps3);
 		}
@@ -589,11 +606,15 @@ public class IHM extends Application {
 		return barre;
 	}
 
-	private void executerAction(String messageSucces, DatabaseAction action, Runnable nettoyage) {
+	private void executerAction(String messageSucces, DatabaseAction action, Runnable nettoyage,
+			boolean rafraichir) {
 		try {
 			action.executer();
 			status.setText(messageSucces);
 			status.getStyleClass().remove("status-error");
+			if (rafraichir) {
+				rafraichisseursPage.forEach(Runnable::run);
+			}
 		} catch (SQLException | IllegalArgumentException | IllegalStateException
 				| UnsupportedOperationException e) {
 			status.setText("Erreur : " + messageErreur(e));
@@ -627,14 +648,18 @@ public class IHM extends Application {
 	}
 
 	private <T> void chargerTout(TableView<T> tableau, ListeAction<T> action) {
-		try {
-			tableau.getItems().setAll(action.executer());
-		} catch (SQLException e) {
-			status.setText("Erreur : " + messageErreur(e));
-			if (!status.getStyleClass().contains("status-error")) {
-				status.getStyleClass().add("status-error");
+		Runnable rafraichir = () -> {
+			try {
+				tableau.getItems().setAll(action.executer());
+			} catch (SQLException e) {
+				status.setText("Erreur : " + messageErreur(e));
+				if (!status.getStyleClass().contains("status-error")) {
+					status.getStyleClass().add("status-error");
+				}
 			}
-		}
+		};
+		rafraichisseursPage.add(rafraichir);
+		rafraichir.run();
 	}
 
 	@FunctionalInterface

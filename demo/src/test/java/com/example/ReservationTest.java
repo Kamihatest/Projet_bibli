@@ -98,11 +98,30 @@ class ReservationTest {
             usager.getNom().toUpperCase(Locale.ROOT), usager.getPrenom().toUpperCase(Locale.ROOT)).size());
         assertEquals(1, Oeuvre.Rechercher(
             oeuvre.getNom().toUpperCase(Locale.ROOT), oeuvre.getAuteur().toUpperCase(Locale.ROOT)).size());
+        assertEquals(1, Oeuvre.Rechercher(oeuvre.getNom().toUpperCase(Locale.ROOT), "").size());
+        assertEquals(1, Oeuvre.Rechercher("", oeuvre.getAuteur().toUpperCase(Locale.ROOT)).size());
+        assertThrows(IllegalArgumentException.class, () -> Oeuvre.Rechercher("", ""));
         assertEquals(1, Exemplaire.Rechercher(oeuvre).size());
         assertEquals(exemplaire.getId(), Exemplaire.Rechercher(oeuvre).get(0).getId());
+        List<Exemplaire> exemplairesParTitre =
+            new Gestion().RechercherExemplaires(oeuvre.getNom().toUpperCase(Locale.ROOT), "");
+        List<Exemplaire> exemplairesParAuteur =
+            new Gestion().RechercherExemplaires("", oeuvre.getAuteur().toUpperCase(Locale.ROOT));
+        List<Exemplaire> exemplairesParTitreEtAuteur =
+            new Gestion().RechercherExemplaires(
+                oeuvre.getNom().toUpperCase(Locale.ROOT), oeuvre.getAuteur().toUpperCase(Locale.ROOT));
+        assertEquals(1, exemplairesParTitre.size());
+        assertEquals(exemplaire.getId(), exemplairesParTitre.get(0).getId());
+        assertEquals(1, exemplairesParAuteur.size());
+        assertEquals(exemplaire.getId(), exemplairesParAuteur.get(0).getId());
+        assertEquals(1, exemplairesParTitreEtAuteur.size());
+        assertEquals(exemplaire.getId(), exemplairesParTitreEtAuteur.get(0).getId());
         assertEquals(1, Reservation.Rechercher(
             usager.getMail().toUpperCase(Locale.ROOT),
             oeuvre.getNom().toUpperCase(Locale.ROOT)).size());
+        assertEquals(1, Reservation.Rechercher(usager.getMail().toUpperCase(Locale.ROOT), "").size());
+        assertEquals(1, Reservation.Rechercher("", oeuvre.getNom().toUpperCase(Locale.ROOT)).size());
+        assertThrows(IllegalArgumentException.class, () -> Reservation.Rechercher("", ""));
         assertEquals(reservation.getId(),
             Reservation.Rechercher(usager.getMail(), oeuvre.getNom()).get(0).getId());
     }

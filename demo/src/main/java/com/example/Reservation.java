@@ -126,26 +126,43 @@ public class Reservation {
 	}
 
 	public static List<Reservation> Rechercher(String mailUsager, String nomOeuvre) throws SQLException {
-		if (mailUsager == null || mailUsager.isBlank() || nomOeuvre == null || nomOeuvre.isBlank()) {
+		boolean rechercherUsager = mailUsager != null && !mailUsager.isBlank();
+		boolean rechercherOeuvre = nomOeuvre != null && !nomOeuvre.isBlank();
+		if (!rechercherUsager && !rechercherOeuvre) {
 			throw new IllegalArgumentException(
-				"Le mail de l'usager et le titre de l'œuvre sont requis pour rechercher des réservations."
+				"Un e-mail d'usager ou un titre d'œuvre est requis pour rechercher des réservations."
 			);
 		}
 
-		Usager usager = Usager.IdentifierParMail(mailUsager);
-		if (usager == null) {
-			return new ArrayList<>();
+		String nomCompletUsager = null;
+		if (rechercherUsager) {
+			Usager usager = Usager.IdentifierParMail(mailUsager.trim());
+			if (usager == null) {
+				return new ArrayList<>();
+			}
+			nomCompletUsager = (usager.getNom() + " " + usager.getPrenom()).toLowerCase(Locale.ROOT);
 		}
 
-		String nomComplet = (usager.getNom() + " " + usager.getPrenom()).toLowerCase(Locale.ROOT);
-		String sql = "SELECT id, usager, oeuvre, date_de_reservation FROM reservation "
-				   + "WHERE LOWER(usager) = ? AND LOWER(oeuvre) = ? ORDER BY id";
+		StringBuilder sql = new StringBuilder(
+			"SELECT id, usager, oeuvre, date_de_reservation FROM reservation WHERE 1 = 1");
+		if (rechercherUsager) {
+			sql.append(" AND LOWER(usager) = ?");
+		}
+		if (rechercherOeuvre) {
+			sql.append(" AND LOWER(oeuvre) = ?");
+		}
+		sql.append(" ORDER BY id");
 		List<Reservation> reservations = new ArrayList<>();
 
 		try (Connection connection = DatabaseConnection.getConnection();
-			 PreparedStatement statement = connection.prepareStatement(sql)) {
-			statement.setString(1, nomComplet);
-			statement.setString(2, nomOeuvre.toLowerCase(Locale.ROOT));
+			 PreparedStatement statement = connection.prepareStatement(sql.toString())) {
+			int parametre = 1;
+			if (rechercherUsager) {
+				statement.setString(parametre++, nomCompletUsager);
+			}
+			if (rechercherOeuvre) {
+				statement.setString(parametre, nomOeuvre.trim().toLowerCase(Locale.ROOT));
+			}
 
 			try (ResultSet result = statement.executeQuery()) {
 				while (result.next()) {

@@ -17,7 +17,7 @@ FROM (VALUES
 WHERE NOT EXISTS (
     SELECT 1
     FROM usager existing
-    WHERE existing.mail = sample.mail
+    WHERE LOWER(existing.mail) = LOWER(sample.mail)
 );
 
 WITH sample_oeuvres(nom, auteur, type, numero) AS (
@@ -114,5 +114,125 @@ CROSS JOIN LATERAL generate_series(
         5 - (SELECT COUNT(*) FROM exemplaire WHERE exemplaire.oeuvre_id = oeuvre.id)
     )
 ) AS exemplaire_a_ajouter(numero);
+
+WITH exemples_reservations(mail, titre, auteur, date_reservation) AS (
+    VALUES
+        ('alice.moreau@example.test', 'Le Jardin des Astres', 'Malo Varenne', '05-12-2026'),
+        ('camille.petit@example.test', 'La Ville sous les Pins', 'Nina Solene', '04-12-2026'),
+        ('emma.laurent@example.test', 'Les Heures de Papier', 'Camille Dorsay', '03-12-2026'),
+        ('jules.chevalier@example.test', 'Le Phare des Saisons', 'Adrien Valmont', '02-12-2026')
+),
+reservations_candidates AS (
+    SELECT LOWER(usager.nom || ' ' || usager.prenom) AS usager_nom,
+           oeuvre.id AS oeuvre_id,
+           LOWER(oeuvre.nom) AS oeuvre_nom,
+           exemple.date_reservation
+    FROM exemples_reservations exemple
+    JOIN usager ON LOWER(usager.mail) = LOWER(exemple.mail)
+    JOIN LATERAL (
+        SELECT id, nom
+        FROM oeuvre
+        WHERE LOWER(nom) = LOWER(exemple.titre)
+          AND LOWER(auteur) = LOWER(exemple.auteur)
+        ORDER BY id
+        LIMIT 1
+    ) AS oeuvre ON TRUE
+),
+reservations_ajoutees AS (
+    INSERT INTO reservation (usager, oeuvre, date_de_reservation)
+    SELECT exemple.usager_nom, exemple.oeuvre_nom, exemple.date_reservation
+    FROM reservations_candidates exemple
+    WHERE NOT EXISTS (
+        SELECT 1
+        FROM reservation existante
+        WHERE LOWER(existante.usager) = exemple.usager_nom
+          AND LOWER(existante.oeuvre) = exemple.oeuvre_nom
+          AND existante.date_de_reservation = exemple.date_reservation
+    )
+    RETURNING usager, oeuvre, date_de_reservation
+)
+UPDATE oeuvre cible
+SET nb_resa = nb_resa + 1
+FROM reservations_candidates exemple
+WHERE cible.id = exemple.oeuvre_id
+  AND EXISTS (
+      SELECT 1
+      FROM reservations_ajoutees ajoutee
+      WHERE LOWER(ajoutee.usager) = exemple.usager_nom
+        AND LOWER(ajoutee.oeuvre) = exemple.oeuvre_nom
+        AND ajoutee.date_de_reservation = exemple.date_reservation
+  );
+
+WITH exemples_emprunts(mail, titre, auteur, date_emprunt) AS (
+    VALUES
+        ('benoit.caron@example.test', 'Les Cartes de Verre', 'Elise Ardent', '05-12-2026'),
+        ('farid.bernard@example.test', 'Horizons du vivant', 'Redaction Horizons', '04-12-2026'),
+        ('hana.fontaine@example.test', 'Atelier numerique', 'Redaction Atelier', '03-12-2026'),
+        ('gabriel.leroy@example.test', 'Sciences en partage', 'Collectif Sciences', '02-12-2026')
+),
+emprunts_candidates AS (
+    SELECT usager.id AS usager_id,
+           oeuvre.id AS oeuvre_id,
+           exemplaire.id AS exemplaire_id,
+           exemplaire.etat AS exemplaire_etat,
+           exemple.date_emprunt
+    FROM exemples_emprunts exemple
+    JOIN usager ON LOWER(usager.mail) = LOWER(exemple.mail)
+    JOIN LATERAL (
+        SELECT id
+        FROM oeuvre
+        WHERE LOWER(nom) = LOWER(exemple.titre)
+          AND LOWER(auteur) = LOWER(exemple.auteur)
+        ORDER BY id
+        LIMIT 1
+    ) AS oeuvre ON TRUE
+    CROSS JOIN LATERAL (
+        SELECT exemplaire_candidat.id, exemplaire_candidat.etat
+        FROM exemplaire exemplaire_candidat
+        WHERE exemplaire_candidat.oeuvre_id = oeuvre.id
+          AND (
+              EXISTS (
+                  SELECT 1
+                  FROM emprunt existant
+                  WHERE existant.usager_id = usager.id
+                    AND existant.oeuvre_id = oeuvre.id
+                    AND existant.exemplaire_id = exemplaire_candidat.id
+              )
+              OR (
+                  exemplaire_candidat.etat = 'en rayon'
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM emprunt existant
+                      WHERE existant.exemplaire_id = exemplaire_candidat.id
+                  )
+              )
+          )
+        ORDER BY CASE WHEN EXISTS (
+            SELECT 1
+            FROM emprunt existant
+            WHERE existant.usager_id = usager.id
+              AND existant.oeuvre_id = oeuvre.id
+              AND existant.exemplaire_id = exemplaire_candidat.id
+        ) THEN 0 ELSE 1 END, exemplaire_candidat.id
+        LIMIT 1
+    ) AS exemplaire
+),
+emprunts_ajoutes AS (
+    INSERT INTO emprunt (date_emprunt, usager_id, oeuvre_id, exemplaire_id)
+    SELECT exemple.date_emprunt, exemple.usager_id, exemple.oeuvre_id, exemple.exemplaire_id
+    FROM emprunts_candidates exemple
+    WHERE exemple.exemplaire_etat = 'en rayon'
+      AND NOT EXISTS (
+          SELECT 1
+          FROM emprunt existant
+          WHERE existant.usager_id = exemple.usager_id
+            AND existant.oeuvre_id = exemple.oeuvre_id
+            AND existant.exemplaire_id = exemple.exemplaire_id
+      )
+    RETURNING exemplaire_id
+)
+UPDATE exemplaire
+SET etat = 'emprunté'
+WHERE id IN (SELECT exemplaire_id FROM emprunts_ajoutes);
 
 COMMIT;

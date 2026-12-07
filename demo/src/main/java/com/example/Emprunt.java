@@ -210,13 +210,21 @@ public class Emprunt {
 		return emprunts;
 	}
 
-	public void DeclarerRendu() throws SQLException {
+	public void DeclarerRendu(String etatExemplaire) throws SQLException {
 		if (id <= 0) {
 			throw new IllegalStateException("Impossible de déclarer le retour d'un emprunt sans identifiant en base.");
 		}
+		if (etatExemplaire == null || etatExemplaire.isBlank()) {
+			throw new IllegalArgumentException("L'état de l'exemplaire rendu est requis.");
+		}
+
+		String etatMinuscule = etatExemplaire.trim().toLowerCase(Locale.ROOT);
+		if (!"bon état".equals(etatMinuscule) && !"abîmé".equals(etatMinuscule)) {
+			throw new IllegalArgumentException("L'état de l'exemplaire rendu doit être « bon état » ou « abîmé ».");
+		}
 
 		String dateRendu = LocalDate.now().format(DateTimeFormatter.ofPattern("dd-MM-yyyy"));
-		String sql = "UPDATE emprunt SET date_rendu = ? WHERE id = ?";
+		String sql = "UPDATE emprunt SET date_rendu = ?, exemplaire_id = NULL WHERE id = ?";
 
 		try (Connection conn = DatabaseConnection.getConnection();
 			 PreparedStatement pstmt = conn.prepareStatement(sql)) {
@@ -228,8 +236,13 @@ public class Emprunt {
 			}
 		}
 
-		Exemplaire.ModifierExemplaire("en rayon");
+		if ("abîmé".equals(etatMinuscule)) {
+			Exemplaire.SupprimerExemplaire();
+		} else {
+			Exemplaire.ModifierExemplaire("en rayon");
+		}
 		this.Date_rendu = dateRendu;
+		this.Exemplaire = null;
 	}
 
 	private static com.example.Usager identifierUsagerParId(int usagerId) throws SQLException {

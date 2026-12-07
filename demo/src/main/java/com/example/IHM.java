@@ -331,7 +331,8 @@ public class IHM extends Application {
 			colonne("Nom", emprunt -> emprunt.getUsager().getNom()),
 			colonne("Prénom", emprunt -> emprunt.getUsager().getPrenom()),
 			colonne("Œuvre", emprunt -> emprunt.getOeuvre().getNom()),
-			colonne("Exemplaire", emprunt -> Integer.toString(emprunt.getExemplaire().getId())),
+			colonne("Exemplaire", emprunt -> emprunt.getExemplaire() == null
+				? "—" : Integer.toString(emprunt.getExemplaire().getId())),
 			colonne("Emprunté le", emprunt -> dateAffichage(emprunt.getDate_emprunt())),
 			colonne("Rendu le", emprunt -> dateAffichage(emprunt.getDate_rendu()))
 		);
@@ -358,10 +359,15 @@ public class IHM extends Application {
 			() -> gestion.Emprunter(valeur(mail), valeur(nomOeuvre), valeur(auteur)), true));
 
 		TextField empruntId = champ("Identifiant numérique");
+		ComboBox<String> etatRendu = new ComboBox<>(
+			FXCollections.observableArrayList("bon état", "abîmé"));
+		etatRendu.setPromptText("Choisir un état");
+		etatRendu.getStyleClass().add("text-input");
+		etatRendu.setMaxWidth(Double.MAX_VALUE);
 		page.getChildren().add(formulaire("Rendre un emprunt",
-			rangee(champEtiquete("ID de l’emprunt", empruntId)),
+			rangee(champEtiquete("ID de l’emprunt", empruntId), champEtiquete("État de l’exemplaire", etatRendu)),
 			"Rendre", "Emprunt rendu.",
-			() -> gestion.RendreEmprunt(entier(empruntId)), true));
+			() -> gestion.RendreEmprunt(entier(empruntId), etatRendu.getValue()), true));
 		return page;
 	}
 

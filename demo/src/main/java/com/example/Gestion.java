@@ -125,12 +125,12 @@ public class Gestion {
 			throw new IllegalStateException("Aucun exemplaire disponible pour cette œuvre.");
 		}
 
-		String dateEmprunt = LocalDate.now().format(DateTimeFormatter.ofPattern("dd-MM-yyyy"));
-		new Emprunt(dateEmprunt, usager, oeuvre, exemplaire);
-
 		for (Reservation reservation : Reservation.Rechercher(mailUsager, nomOeuvre)) {
 			Reservation.SupprimerReservation(reservation.getId());
 		}
+
+		String dateEmprunt = LocalDate.now().format(DateTimeFormatter.ofPattern("dd-MM-yyyy"));
+		new Emprunt(dateEmprunt, usager, oeuvre, exemplaire);
 	}
 
 	public List<Emprunt> ListerEmprunts() throws SQLException {
@@ -142,12 +142,12 @@ public class Gestion {
 		return Emprunt.Rechercher(idEmprunt, mail, nom, prenom);
 	}
 
-	public void RendreEmprunt(int idEmprunt) throws SQLException {
+	public void RendreEmprunt(int idEmprunt, String etatExemplaire) throws SQLException {
 		Emprunt emprunt = Emprunt.Identifier(idEmprunt);
 		if (emprunt == null) {
 			throw new IllegalArgumentException("Aucun emprunt trouvé avec l'identifiant fourni.");
 		}
-		emprunt.DeclarerRendu();
+		emprunt.DeclarerRendu(etatExemplaire);
 	}
 
 	private static Oeuvre requireOeuvre(String nom, String auteur) throws SQLException {

@@ -40,12 +40,30 @@ class EmpruntTest {
         assertThrows(IllegalArgumentException.class,
             () -> gestion.RechercherEmprunts(null, "", usager.getNom(), ""));
 
-        gestion.RendreEmprunt(emprunt.getId());
+        gestion.RendreEmprunt(emprunt.getId(), "bon état");
 
         Emprunt empruntRendu = Emprunt.Identifier(emprunt.getId());
         assertNotNull(empruntRendu);
         assertNotNull(empruntRendu.getDate_rendu());
         assertEquals("en rayon", Exemplaire.IdentifierExemplaire(exemplaire.getId()).getEtat());
+    }
+
+    @Test
+    void retourEnMauvaisEtatSupprimeLExemplaire() throws SQLException {
+        String suffixe = UUID.randomUUID().toString().substring(0, 8);
+        usager = new Usager("05-12-2026", "Emprunt" + suffixe, "Test",
+            suffixe + "@example.test", "0612345678");
+        oeuvre = Oeuvre.AjouterOeuvre("Oeuvre abimee " + suffixe, "Auteur emprunt", "Livre", null);
+        exemplaire = new Exemplaire(oeuvre);
+        emprunt = new Emprunt("05-12-2026", usager, oeuvre, exemplaire);
+        Gestion gestion = new Gestion();
+
+        gestion.RendreEmprunt(emprunt.getId(), "abîmé");
+
+        Emprunt empruntRendu = Emprunt.Identifier(emprunt.getId());
+        assertNotNull(empruntRendu.getDate_rendu());
+        assertEquals(null, empruntRendu.getExemplaire());
+        assertEquals(null, Exemplaire.IdentifierExemplaire(exemplaire.getId()));
     }
 
     @Test

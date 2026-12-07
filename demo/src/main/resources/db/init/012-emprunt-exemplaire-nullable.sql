@@ -1,0 +1,1 @@
+ALTER TABLE emprunt ALTER COLUMN exemplaire_id DROP NOT NULL;

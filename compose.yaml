@@ -41,6 +41,8 @@ services:
       - --file=/migrations/009-unique-usager-email.sql
       - --file=/migrations/010-exemplaire-etat.sql
       - --file=/migrations/011-emprunt-date-rendu.sql
+      - --file=/migrations/012-emprunt-exemplaire-nullable.sql
+      - --file=/migrations/013-emprunt-rendu-sans-exemplaire.sql
     depends_on:
       db:
         condition: service_healthy

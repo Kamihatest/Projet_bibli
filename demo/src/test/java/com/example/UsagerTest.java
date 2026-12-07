@@ -96,6 +96,27 @@ class UsagerTest {
     }
 
     @Test
+    void modificationIgnoreLesChampsVides() throws SQLException {
+        Usager original = creerUsager();
+        String dateOriginale = original.getDate_de_Cotisation();
+        String prenomOriginal = original.getPrenom();
+        String mailOriginal = original.getMail();
+        String telephoneOriginal = original.getTelephone();
+
+        original.ModifierUsager("", "NouveauNom", "", "", "");
+
+        Usager relu = Usager.IdentifierParMail(mailOriginal);
+        assertNotNull(relu);
+        assertEquals(dateOriginale, relu.getDate_de_Cotisation());
+        assertEquals("nouveaunom", relu.getNom());
+        assertEquals("nouveaunom", original.getNom());
+        assertEquals(dateOriginale, original.getDate_de_Cotisation());
+        assertEquals(prenomOriginal, relu.getPrenom());
+        assertEquals(mailOriginal, relu.getMail());
+        assertEquals(telephoneOriginal, relu.getTelephone());
+    }
+
+    @Test
     void mainCreeUsagerSiAbsentEtEviteLesDoublons() throws SQLException {
         String mailExemple = "Lucas@bibliotheque.test";
         Usager avant = Usager.IdentifierParMail(mailExemple);

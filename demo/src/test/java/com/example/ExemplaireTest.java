@@ -27,6 +27,17 @@ class ExemplaireTest {
         assertEquals("emprunté", Exemplaire.IdentifierExemplaire(exemplaire.getId()).getEtat());
     }
 
+    @Test
+    void modificationIgnoreUnEtatVide() throws SQLException {
+        creerExemplaire();
+        String etatInitial = exemplaire.getEtat();
+
+        exemplaire.ModifierExemplaire("");
+
+        assertEquals(etatInitial, exemplaire.getEtat());
+        assertEquals(etatInitial, Exemplaire.IdentifierExemplaire(exemplaire.getId()).getEtat());
+    }
+
     @AfterEach
     void nettoyerDonneesDeTest() throws SQLException {
         if (oeuvre != null) {

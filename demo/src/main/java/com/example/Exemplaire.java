@@ -142,7 +142,7 @@ public class Exemplaire {
 			throw new IllegalStateException("Impossible de modifier un exemplaire sans identifiant en base.");
 		}
 		if (etat == null || etat.isBlank()) {
-			throw new IllegalArgumentException("Un état est requis pour modifier un exemplaire.");
+			return;
 		}
 
 		String etatMinuscule = etat.trim().toLowerCase(Locale.ROOT);

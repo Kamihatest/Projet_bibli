@@ -484,8 +484,12 @@ public class IHM extends Application {
 	}
 
 	private String dateSaisie(TextField champ) {
+		String valeur = valeur(champ);
+		if (valeur.isBlank()) {
+			return "";
+		}
 		try {
-			return LocalDate.parse(valeur(champ), FORMAT_DATE).format(FORMAT_DATE);
+			return LocalDate.parse(valeur, FORMAT_DATE).format(FORMAT_DATE);
 		} catch (DateTimeParseException e) {
 			throw new IllegalArgumentException("La date doit respecter le format JJ-MM-AAAA.", e);
 		}

@@ -195,10 +195,16 @@ public class Usager {
             throw new IllegalStateException("Impossible de modifier un usager sans identifiant en base.");
         }
 
-        String nomMinuscule = Nom == null ? null : Nom.toLowerCase(Locale.ROOT);
-        String prenomMinuscule = Prenom == null ? null : Prenom.toLowerCase(Locale.ROOT);
-        String mailMinuscule = Mail == null ? null : Mail.toLowerCase(Locale.ROOT);
-        String telephoneMinuscule = Telephone == null ? null : Telephone.toLowerCase(Locale.ROOT);
+        String dateEffective = valeurOuActuelle(Date_de_Cotisation, this.Date_de_Cotisation);
+        String nomEffectif = valeurOuActuelle(Nom, this.Nom);
+        String prenomEffectif = valeurOuActuelle(Prenom, this.Prenom);
+        String mailEffectif = valeurOuActuelle(Mail, this.Mail);
+        String telephoneEffectif = valeurOuActuelle(Telephone, this.Telephone);
+
+        String nomMinuscule = nomEffectif == null ? null : nomEffectif.toLowerCase(Locale.ROOT);
+        String prenomMinuscule = prenomEffectif == null ? null : prenomEffectif.toLowerCase(Locale.ROOT);
+        String mailMinuscule = mailEffectif == null ? null : mailEffectif.toLowerCase(Locale.ROOT);
+        String telephoneMinuscule = telephoneEffectif == null ? null : telephoneEffectif.toLowerCase(Locale.ROOT);
         verifierMailUnique(mailMinuscule, id);
         String sql = "UPDATE usager SET date_de_cotisation = ?, nom = ?, prenom = ?, mail = ?, telephone = ? "
                    + "WHERE id = ?";
@@ -206,7 +212,7 @@ public class Usager {
         try {
             try (Connection conn = DatabaseConnection.getConnection();
                  PreparedStatement pstmt = conn.prepareStatement(sql)) {
-                pstmt.setString(1, Date_de_Cotisation);
+                pstmt.setString(1, dateEffective);
                 pstmt.setString(2, nomMinuscule);
                 pstmt.setString(3, prenomMinuscule);
                 pstmt.setString(4, mailMinuscule);
@@ -224,11 +230,15 @@ public class Usager {
             throw e;
         }
 
-        this.Date_de_Cotisation = Date_de_Cotisation;
+        this.Date_de_Cotisation = dateEffective;
         this.Nom = nomMinuscule;
         this.Prenom = prenomMinuscule;
         this.Mail = mailMinuscule;
         this.Telephone = telephoneMinuscule;
+    }
+
+    private static String valeurOuActuelle(String valeur, String valeurActuelle) {
+        return valeur == null || valeur.isBlank() ? valeurActuelle : valeur;
     }
 
 	/**

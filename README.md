@@ -30,7 +30,7 @@ Entre dans le dossier créé :
 Set-Location .\Projet_bibli
 ```
 
-Tu dois maintenant être dans le dossier qui contient `compose.yaml` et `.env.example`.
+Vous devez maintenant être dans le dossier qui contient `compose.yaml` et `.env.example`.
 
 Vérifie que les outils sont disponibles :
 
